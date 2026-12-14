@@ -1,0 +1,30 @@
+.app-toolbar__glyph {
+  display: inline-flex;
+  width: 18px;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.app-toolbar-menu .n-dropdown-option-body__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-toolbar__option-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+}
+
+.app-toolbar__shortcut {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0.55;
+}

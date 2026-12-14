@@ -1,0 +1,101 @@
+version: "3"
+
+env:
+  CE: '{{.CONTAINER_ENGINE | default "docker"}}'
+  REGISTRY: '{{.REGISTRY | default "ghcr.io"}}'
+  IMAGE_NAME: '{{.IMAGE_NAME | default "ghcr.io/vishenosik/devband"}}'
+  IMAGE_TAG: '{{.IMAGE_TAG | default "latest"}}'
+  APP_DOCKERFILE: '{{.ROOT_DIR}}/deploy/app.Dockerfile'
+  COMPOSE_DIR: '{{.ROOT_DIR}}/deploy'
+
+tasks:
+  install:
+    desc: Install npm dependencies
+    cmds:
+      - npm install
+
+  dev:
+    desc: Run Vite dev server
+    deps: [install]
+    cmds:
+      - npm run dev
+
+  build:
+    desc: Build production frontend bundle
+    deps: [install]
+    cmds:
+      - npm run build
+
+  preview:
+    desc: Preview production build locally
+    deps: [build]
+    cmds:
+      - npm run preview
+
+  clean:
+    desc: Remove build artifacts and dependencies
+    cmds:
+      - rm -rf dist node_modules
+
+  container:build:
+    desc: Build frontend Docker image for local use
+    cmds:
+      - '{{.CE}} build -t {{.IMAGE_NAME}}:local -f {{.APP_DOCKERFILE}} {{.ROOT_DIR}}'
+
+  container:run:
+    desc: Run frontend Docker container locally on port 8080
+    deps: [container:build]
+    cmds:
+      - |
+        {{.CE}} run --rm \
+          -p 8080:8080 \
+          --add-host=host.docker.internal:host-gateway \
+          -e API_GATEWAY_URL="${API_GATEWAY_URL:-http://host.docker.internal:8080}" \
+          {{.IMAGE_NAME}}:local
+
+  container:up:
+    desc: Start frontend via compose (self-host example; set API_GATEWAY_URL to your gateway)
+    dir: '{{.COMPOSE_DIR}}'
+    deps: [container:build]
+    env:
+      IMAGE: '{{.IMAGE_NAME}}:local'
+    cmds:
+      - '{{.CE}} compose -f prod.compose.yml up -d'
+
+  container:down:
+    desc: Stop frontend container started via compose
+    dir: '{{.COMPOSE_DIR}}'
+    cmds:
+      - '{{.CE}} compose -f prod.compose.yml down'
+
+  image:login:
+    desc: "Log in to the container registry"
+    cmds:
+      - |
+        echo "$REGISTRY_PASSWORD" | {{.CE}} login "${REGISTRY:-ghcr.io}" -u "$REGISTRY_USER" --password-stdin
+
+  image:build:
+    desc: "Build application container image"
+    vars:
+      IMAGE: '{{.IMAGE_NAME | default "ghcr.io/vishenosik/devband"}}'
+      TAG: '{{.IMAGE_TAG | default "latest"}}'
+    cmds:
+      - |
+        {{.CE}} build \
+          --label "org.opencontainers.image.source=https://github.com/vishenosik/DevBand" \
+          --label "org.opencontainers.image.title=devband" \
+          -f {{.APP_DOCKERFILE}} \
+          -t "{{.IMAGE}}:{{.TAG}}" \
+          {{.ROOT_DIR}}
+
+  image:publish:
+    desc: "Build and push application image to the registry"
+    vars:
+      IMAGE: '{{.IMAGE_NAME | default "ghcr.io/vishenosik/devband"}}'
+      TAG: '{{.IMAGE_TAG | default "latest"}}'
+    cmds:
+      - task: image:build
+        vars:
+          IMAGE_NAME: '{{.IMAGE}}'
+          IMAGE_TAG: '{{.TAG}}'
+      - '{{.CE}} push "{{.IMAGE}}:{{.TAG}}"'

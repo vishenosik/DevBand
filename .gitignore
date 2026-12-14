@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Local mkcert / TLS material for LAN PWA testing
+certs/
+*.pem
+*-key.pem
+
+# IDE
+.vs/
+.vscode/
+.idea/
+.obsidian/
+
+# Agents
+.agents/
+.claude/
+.cursor/
+
+# Taskfile
+.task/
+
+# Logs
+*.log
+log/
+
+# Should be at the bottom of a file for better scope
+!.gitkeep
