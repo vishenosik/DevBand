@@ -1,3 +1,5 @@
+import { apiHeaders } from './http'
+
 export const TEMPLATE_PURPOSE = 'status_changed'
 export const DUTY_TEMPLATE_PURPOSE = 'duty_reminder'
 
@@ -36,10 +38,10 @@ async function readError(res: Response): Promise<string> {
 async function fetchJSON<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
-    headers: {
+    headers: await apiHeaders({
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
       ...init?.headers,
-    },
+    }),
   })
   if (!res.ok) {
     throw new Error(await readError(res))
@@ -76,7 +78,9 @@ export async function deleteTelegramChat(id: string): Promise<void> {
 export async function fetchTelegramTemplate(
   purpose = TEMPLATE_PURPOSE,
 ): Promise<TelegramTemplate | null> {
-  const res = await fetch(`/api/telegram/templates/${purpose}`)
+  const res = await fetch(`/api/telegram/templates/${purpose}`, {
+    headers: await apiHeaders(),
+  })
   if (res.status === 404) return null
   if (!res.ok) {
     throw new Error(await readError(res))

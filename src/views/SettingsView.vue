@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { MoonOutline, SunnyOutline } from '@vicons/ionicons5'
 import PageLayout from '../components/base/PageLayout.vue'
 import {
@@ -22,6 +22,8 @@ import {
   type TelegramBot,
   type TelegramChat,
 } from '../api/telegram'
+import { isAuthEnabled, isAuthenticated } from '../auth/keycloak'
+import { usePermissionsState } from '../composables/usePermissions'
 import { useTheme } from '../composables/useTheme'
 import type { SemanticColors } from '../theme/colorUtils'
 import {
@@ -56,6 +58,11 @@ const editableColors = computed<SemanticColors>(() => {
   return preset?.colors ?? customColors.value
 })
 
+const { canTelegramSettings } = usePermissionsState()
+const authEnabled = isAuthEnabled()
+const loggedIn = isAuthenticated()
+const canUsePush = !authEnabled || loggedIn
+
 const pushSupported = isPushSupported()
 const pushEnabled = ref(isPushSubscribedLocally())
 const pushLoading = ref(false)
@@ -78,15 +85,21 @@ const dutyPreviewLoading = ref(false)
 const dutySaving = ref(false)
 
 onMounted(async () => {
-  if (pushSupported) {
-    try {
-      pushEnabled.value = await syncPushSubscriptionState()
-    } catch {
-      pushEnabled.value = isPushSubscribedLocally()
-    }
+  if (!canUsePush || !pushSupported) return
+  try {
+    pushEnabled.value = await syncPushSubscriptionState()
+  } catch {
+    pushEnabled.value = isPushSubscribedLocally()
   }
-  await loadTelegram()
 })
+
+watch(
+  canTelegramSettings,
+  (allowed) => {
+    if (allowed) void loadTelegram()
+  },
+  { immediate: true },
+)
 
 async function onPushToggle(value: boolean) {
   if (pushLoading.value) return
@@ -259,8 +272,8 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
       <n-h1 style="margin: 0">Настройки</n-h1>
     </template>
 
-    <n-space vertical :size="16" class="settings-content">
-      <n-card title="Уведомления">
+    <n-collapse class="settings-content" arrow-placement="right">
+      <n-collapse-item title="Уведомления" name="notifications">
         <n-space vertical :size="12">
           <n-text depth="3">
             Получать push-уведомления после порога ошибок подряд, не чаще одного раза на инцидент.
@@ -284,9 +297,9 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
             {{ pushError }}
           </n-alert>
         </n-space>
-      </n-card>
+      </n-collapse-item>
 
-      <n-card title="Telegram">
+      <n-collapse-item v-if="canTelegramSettings" title="Telegram" name="telegram">
         <n-spin :show="telegramLoading">
           <n-space vertical :size="12">
             <n-text depth="3">
@@ -411,28 +424,32 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
             </n-alert>
           </n-space>
         </n-spin>
-      </n-card>
+      </n-collapse-item>
 
-      <n-card title="Тема оформления">
-        <n-space align="center" :size="12">
-          <n-icon :depth="isDark ? 3 : 1" size="20">
-            <SunnyOutline />
-          </n-icon>
-          <n-text :depth="isDark ? 3 : 1">Светлая</n-text>
-          <n-switch v-model:value="isDark" size="large" />
-          <n-text :depth="isDark ? 1 : 3">Тёмная</n-text>
-          <n-icon :depth="isDark ? 1 : 3" size="20">
-            <MoonOutline />
-          </n-icon>
-        </n-space>
-      </n-card>
-
-      <n-card title="Цветовая палитра">
+      <n-collapse-item title="Внешний вид" name="appearance">
         <n-space vertical :size="16">
           <n-text depth="3">
             Настройки сохраняются в браузере и применяются только для текущего пользователя на этом
             устройстве.
           </n-text>
+
+          <n-text strong>Тема</n-text>
+
+          <n-space align="center" :size="12">
+            <n-icon :depth="isDark ? 3 : 1" size="20">
+              <SunnyOutline />
+            </n-icon>
+            <n-text :depth="isDark ? 3 : 1">Светлая</n-text>
+            <n-switch v-model:value="isDark" size="large" />
+            <n-text :depth="isDark ? 1 : 3">Тёмная</n-text>
+            <n-icon :depth="isDark ? 1 : 3" size="20">
+              <MoonOutline />
+            </n-icon>
+          </n-space>
+
+          <n-divider />
+
+          <n-text strong>Цветовая палитра</n-text>
 
           <div class="palette-grid">
             <button
@@ -503,8 +520,8 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
             акцентным элементам.
           </n-alert>
         </n-space>
-      </n-card>
-    </n-space>
+      </n-collapse-item>
+    </n-collapse>
   </PageLayout>
 </template>
 
@@ -513,10 +530,42 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
   max-width: 640px;
 }
 
+.settings-content :deep(.n-collapse-item) {
+  border: 1px solid var(--n-divider-color, var(--border));
+  border-radius: 8px;
+  background-color: var(--card);
+  overflow: hidden;
+}
+
+.settings-content :deep(.n-collapse-item + .n-collapse-item) {
+  margin-top: 16px;
+  border-top: 1px solid var(--n-divider-color, var(--border));
+}
+
+.settings-content :deep(.n-collapse-item__header) {
+  padding: 0;
+}
+
+.settings-content :deep(.n-collapse-item__header-main) {
+  padding: 16px 20px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings-content :deep(.n-collapse-item__content-inner) {
+  padding: 0 20px 20px;
+}
+
 .telegram-preview {
   margin: 0;
   white-space: pre-wrap;
   font-family: inherit;
+}
+
+.mono :deep(.n-input__input-el) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
 }
 
 .palette-grid {
@@ -531,9 +580,9 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
   align-items: stretch;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--n-border-color);
-  border-radius: var(--radius);
-  background: var(--n-color);
+  border: 1px solid var(--n-border-color, var(--border));
+  border-radius: 8px;
+  background: var(--n-color, var(--card));
   cursor: pointer;
   text-align: left;
   transition:

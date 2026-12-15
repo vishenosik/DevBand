@@ -2,7 +2,16 @@
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
-import { BookOutline, CalendarOutline, CubeOutline, FolderOutline, SettingsOutline, StatsChartOutline } from '@vicons/ionicons5'
+import {
+  BookOutline,
+  CalendarOutline,
+  CubeOutline,
+  FolderOutline,
+  LogInOutline,
+  SettingsOutline,
+  StatsChartOutline,
+} from '@vicons/ionicons5'
+import { login, needsLogin } from '../../auth/keycloak'
 import type { MenuOption } from 'naive-ui'
 import DevBandLogo from './DevBandLogo.vue'
 
@@ -23,6 +32,7 @@ const menuRootIndentPx = `${MENU_ROOT_INDENT}px`
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
+const showLogin = needsLogin()
 const expandedKeys = ref<string[]>([])
 
 const activeKey = computed(() => {
@@ -100,13 +110,23 @@ const menuOptions = computed<MenuOption[]>(() => [
   },
 ])
 
-const footerMenuOptions: MenuOption[] = [
-  {
-    label: 'Настройки',
-    key: 'settings',
-    icon: () => h(NIcon, null, { default: () => h(SettingsOutline) }),
-  },
-]
+const footerMenuOptions = computed<MenuOption[]>(() => {
+  const items: MenuOption[] = [
+    {
+      label: 'Настройки',
+      key: 'settings',
+      icon: () => h(NIcon, null, { default: () => h(SettingsOutline) }),
+    },
+  ]
+  if (showLogin) {
+    items.push({
+      label: 'Войти',
+      key: 'login',
+      icon: () => h(NIcon, null, { default: () => h(LogInOutline) }),
+    })
+  }
+  return items
+})
 
 watch(
   () => route.path,
@@ -146,6 +166,9 @@ function handleMenuUpdate(key: string) {
   if (key === 'settings') {
     void router.replace('/settings')
     return
+  }
+  if (key === 'login') {
+    login()
   }
 }
 </script>

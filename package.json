@@ -29,6 +29,7 @@
     "chart.js": "^4.5.1",
     "chartjs-adapter-date-fns": "^3.0.0",
     "date-fns": "^4.4.0",
+    "keycloak-js": "^26.2.4",
     "naive-ui": "^2.45.2",
     "vue": "^3.5.13",
     "vue-chartjs": "^5.3.4",

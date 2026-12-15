@@ -8,10 +8,14 @@ import {
   CubeOutline,
   FolderOutline,
   HomeOutline,
+  LogInOutline,
   SettingsOutline,
   StatsChartOutline,
 } from '@vicons/ionicons5'
+import { login, needsLogin } from '../../auth/keycloak'
 import DevBandLogo from './DevBandLogo.vue'
+
+const showLogin = needsLogin()
 
 const show = defineModel<boolean>('show', { default: false })
 
@@ -56,6 +60,11 @@ function go(to: string) {
 
 function toggleServicesExpanded() {
   servicesExpanded.value = !servicesExpanded.value
+}
+
+function onLogin() {
+  show.value = false
+  login()
 }
 </script>
 
@@ -175,6 +184,11 @@ function toggleServicesExpanded() {
         >
           <n-icon size="20"><SettingsOutline /></n-icon>
           <span>Настройки</span>
+        </button>
+
+        <button v-if="showLogin" type="button" class="nav-item nav-item--footer" @click="onLogin">
+          <n-icon size="20"><LogInOutline /></n-icon>
+          <span>Войти</span>
         </button>
       </nav>
     </n-drawer-content>

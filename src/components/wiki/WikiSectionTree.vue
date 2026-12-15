@@ -13,12 +13,16 @@ import { wikiDocumentKey, wikiSectionKey, type WikiTreeNode } from '../../types/
 
 defineOptions({ name: 'WikiSectionTree' })
 
-const props = defineProps<{
-  nodes: WikiTreeNode[]
-  selectedKey: string | null
-  expandedKeys: string[]
-  depth?: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    nodes: WikiTreeNode[]
+    selectedKey: string | null
+    expandedKeys: string[]
+    depth?: number
+    canEdit?: boolean
+  }>(),
+  { canEdit: false },
+)
 
 const emit = defineEmits<{
   selectSection: [id: string]
@@ -118,6 +122,7 @@ function onDocumentAction(documentId: string, key: string | number) {
         </button>
 
         <n-dropdown
+          v-if="canEdit"
           trigger="click"
           placement="bottom-end"
           :options="sectionMenuOptions"
@@ -144,6 +149,7 @@ function onDocumentAction(documentId: string, key: string | number) {
           :selected-key="selectedKey"
           :expanded-keys="expandedKeys"
           :depth="depth + 1"
+          :can-edit="canEdit"
           @select-section="emit('selectSection', $event)"
           @select-document="emit('selectDocument', $event)"
           @toggle="emit('toggle', $event)"
@@ -172,6 +178,7 @@ function onDocumentAction(documentId: string, key: string | number) {
             <span class="wiki-tree__title">{{ document.title }}</span>
           </button>
           <n-dropdown
+            v-if="canEdit"
             trigger="click"
             placement="bottom-end"
             :options="documentMenuOptions"
@@ -195,7 +202,7 @@ function onDocumentAction(documentId: string, key: string | number) {
     </div>
 
     <button
-      v-if="depth === 0"
+      v-if="depth === 0 && canEdit"
       type="button"
       class="wiki-tree__add"
       @click="emit('addSection', null)"

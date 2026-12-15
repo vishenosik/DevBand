@@ -23,6 +23,7 @@ import WikiEditor from '../components/wiki/WikiEditor.vue'
 import WikiSectionModal from '../components/wiki/WikiSectionModal.vue'
 import WikiSectionTree from '../components/wiki/WikiSectionTree.vue'
 import { useMobileLayout } from '../composables/useMobileLayout'
+import { usePermissionsState } from '../composables/usePermissions'
 import { useWiki } from '../composables/useWiki'
 import {
   WIKI_EDITOR_TOOLBAR_HOST_ID,
@@ -35,6 +36,7 @@ import { formatDate } from '../utils/formatDate'
 const route = useRoute()
 const router = useRouter()
 const { isMobile } = useMobileLayout()
+const { canEditWiki } = usePermissionsState()
 const themeVars = useThemeVars()
 const wikiStyle = computed(() => ({
   '--wiki-text': themeVars.value.textColor1,
@@ -107,6 +109,7 @@ function persistOpenDocument() {
 }
 
 function toggleDocumentEditing() {
+  if (!canEditWiki.value) return
   if (documentEditing.value) {
     persistOpenDocument()
     documentEditing.value = false
@@ -406,7 +409,8 @@ watch(
 watch(
   selectedDocumentId,
   async (id) => {
-    documentEditing.value = Boolean(id) && openDocumentInEdit.value
+    documentEditing.value =
+      Boolean(id) && openDocumentInEdit.value && canEditWiki.value
     openDocumentInEdit.value = false
     if (!id) {
       clearDocument()
@@ -473,7 +477,10 @@ onMounted(() => {
                 </template>
               </AppToolbarButton>
             </AppToolbarReveal>
-            <AppToolbarReveal mode="inset" :visible="Boolean(selectedDocumentId)">
+            <AppToolbarReveal
+              mode="inset"
+              :visible="Boolean(selectedDocumentId) && canEditWiki"
+            >
               <AppToolbarButton
                 :type="documentEditing ? 'primary' : 'default'"
                 :aria-pressed="documentEditing"
@@ -488,7 +495,7 @@ onMounted(() => {
               </AppToolbarButton>
             </AppToolbarReveal>
           </AppToolbarGroup>
-          <AppToolbarReveal :visible="!selectedDocumentId">
+          <AppToolbarReveal :visible="!selectedDocumentId && canEditWiki">
             <AppToolbarGroup aria-label="Действия раздела">
               <AppToolbarButton
                 :aria-label="addSectionLabel"
@@ -538,6 +545,7 @@ onMounted(() => {
                 :nodes="tree"
                 :selected-key="selectedKey"
                 :expanded-keys="expandedKeys"
+                :can-edit="canEditWiki"
                 @select-section="openSection"
                 @select-document="openDocument"
                 @toggle="toggleExpanded"
@@ -581,13 +589,13 @@ onMounted(() => {
           >
             <template #extra>
               <n-button
-                v-if="sectionPage.id"
+                v-if="sectionPage.id && canEditWiki"
                 type="primary"
                 @click="addPageDocument"
               >
                 Создать документ
               </n-button>
-              <n-button v-else type="primary" @click="addPageSection">
+              <n-button v-else-if="canEditWiki" type="primary" @click="addPageSection">
                 Создать раздел
               </n-button>
             </template>
@@ -641,6 +649,7 @@ onMounted(() => {
           :nodes="tree"
           :selected-key="selectedKey"
           :expanded-keys="expandedKeys"
+          :can-edit="canEditWiki"
           @select-section="openSection"
           @select-document="openDocument"
           @toggle="toggleExpanded"
