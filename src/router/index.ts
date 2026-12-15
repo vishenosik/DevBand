@@ -1,7 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import AvailabilityView from '../views/AvailabilityView.vue'
 import DutyView from '../views/DutyView.vue'
-import GroupsView from '../views/GroupsView.vue'
 import HealthView from '../views/HealthView.vue'
 import HomeView from '../views/HomeView.vue'
 import ServiceDetailView from '../views/ServiceDetailView.vue'
@@ -15,9 +13,8 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: HomeView },
     { path: '/services', name: 'services', component: HealthView },
-    { path: '/services/chart', name: 'services-chart', component: AvailabilityView },
-    { path: '/services/groups', name: 'service-groups', component: GroupsView },
-    { path: '/services/new', name: 'service-create', component: ServiceEditView },
+    { path: '/services/chart', redirect: '/services' },
+    { path: '/services/groups', redirect: '/services' },
     {
       path: '/services/groups/:groupId',
       redirect: (to) => ({
@@ -25,6 +22,7 @@ const router = createRouter({
         query: { group: String(to.params.groupId) },
       }),
     },
+    { path: '/services/new', name: 'service-create', component: ServiceEditView },
     { path: '/services/:id/edit', name: 'service-edit', component: ServiceEditView },
     { path: '/services/:id', name: 'service-detail', component: ServiceDetailView },
     { path: '/wiki', name: 'wiki', component: WikiView },

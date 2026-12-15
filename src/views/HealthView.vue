@@ -3,12 +3,22 @@ import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { onClickOutside, useEventListener } from '@vueuse/core'
 import { useThemeVars } from 'naive-ui'
-import { ChevronDownOutline, ChevronForwardOutline, CreateOutline, FunnelOutline, RefreshOutline } from '@vicons/ionicons5'
+import {
+  ChevronDownOutline,
+  ChevronForwardOutline,
+  CreateOutline,
+  FolderOutline,
+  FunnelOutline,
+  RefreshOutline,
+  TrashOutline,
+} from '@vicons/ionicons5'
 import { AppToolbarButton } from '@app-toolbar'
 import PageLayout from '../components/base/PageLayout.vue'
+import GroupFormModal from '../components/services/GroupFormModal.vue'
+import ServicesAvailabilityChart from '../components/services/ServicesAvailabilityChart.vue'
 import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePwaMode } from '../composables/usePwaMode'
-import type { ServiceListItem, ServiceStatus } from '../types/services'
+import type { ServiceGroup, ServiceListItem, ServiceStatus } from '../types/services'
 import { isServiceAlertsMuted } from '../types/services'
 import type { useGroups } from '../composables/useGroups'
 import type { useServices } from '../composables/useServices'
@@ -19,8 +29,16 @@ const UNGROUPED_SCOPE = 'ungrouped'
 
 const route = useRoute()
 const router = useRouter()
-const { services, loading } = inject<ReturnType<typeof useServices>>('services')!
-const { groups } = inject<ReturnType<typeof useGroups>>('groups')!
+const { services, loading, refresh: refreshServices } =
+  inject<ReturnType<typeof useServices>>('services')!
+const { groups, error: groupsError, deleteGroup } = inject<ReturnType<typeof useGroups>>('groups')!
+
+const showGroupModal = ref(false)
+const editingGroup = ref<ServiceGroup | null>(null)
+const showDeleteGroupModal = ref(false)
+const deletingGroup = ref<ServiceGroup | null>(null)
+const deletingGroupId = ref<string | null>(null)
+const groupActionError = ref<string | null>(null)
 const { isPwa } = usePwaMode()
 const { isMobile } = useMobileLayout()
 const themeVars = useThemeVars()
@@ -226,6 +244,25 @@ const groupedSections = computed<ServiceGroupSection[]>(() => {
     })
   }
 
+  if (
+    standFilter.value === ALL_STANDS &&
+    !searchQuery.value.trim()
+  ) {
+    const listedKeys = new Set(sections.map((section) => section.key))
+    for (const group of [...groups.value].sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+      if (listedKeys.has(group.id)) continue
+      sections.push({
+        key: group.id,
+        name: group.name,
+        description: groupDescription(group.description),
+        services: [],
+        healthyCount: 0,
+        degradedCount: 0,
+        downCount: 0,
+      })
+    }
+  }
+
   if (ungrouped.length) {
     sections.push({
       key: UNGROUPED_SCOPE,
@@ -340,6 +377,76 @@ function openCreatePage() {
 
 const showMutatingActions = computed(() => !isPwa.value && !isMobile.value)
 const showGroupToolbar = computed(() => groupedSections.value.length > 0)
+
+function groupForSection(sectionKey: string): ServiceGroup | null {
+  if (sectionKey === UNGROUPED_SCOPE) return null
+  return groups.value.find((group) => group.id === sectionKey) ?? null
+}
+
+function openGroupCreate() {
+  editingGroup.value = null
+  groupActionError.value = null
+  showGroupModal.value = true
+}
+
+function openGroupEdit(group: ServiceGroup, event: Event) {
+  event.stopPropagation()
+  editingGroup.value = group
+  groupActionError.value = null
+  showGroupModal.value = true
+}
+
+function onGroupModalShowUpdate(value: boolean) {
+  showGroupModal.value = value
+  if (!value) editingGroup.value = null
+}
+
+function openGroupDelete(group: ServiceGroup, event: Event) {
+  event.stopPropagation()
+  deletingGroup.value = group
+  groupActionError.value = null
+  showDeleteGroupModal.value = true
+}
+
+function onDeleteGroupModalShowUpdate(value: boolean) {
+  if (deletingGroupId.value) {
+    showDeleteGroupModal.value = true
+    return
+  }
+  showDeleteGroupModal.value = value
+  if (!value) deletingGroup.value = null
+}
+
+function closeGroupDelete() {
+  onDeleteGroupModalShowUpdate(false)
+}
+
+async function onGroupSaved() {
+  groupActionError.value = null
+  await refreshServices()
+}
+
+async function onConfirmGroupDelete() {
+  const group = deletingGroup.value
+  if (!group || deletingGroupId.value) return
+
+  deletingGroupId.value = group.id
+  groupActionError.value = null
+
+  try {
+    await deleteGroup(group.id)
+    showDeleteGroupModal.value = false
+    deletingGroup.value = null
+    if (standFilter.value === group.id) {
+      onStandFilter(ALL_STANDS)
+    }
+    await refreshServices()
+  } catch (e) {
+    groupActionError.value = e instanceof Error ? e.message : 'Ошибка удаления группы'
+  } finally {
+    deletingGroupId.value = null
+  }
+}
 
 const activeFilterCount = computed(() => {
   let count = 0
@@ -477,6 +584,16 @@ useEventListener(window, 'resize', () => {
       </div>
       <AppToolbarButton
         v-if="showMutatingActions"
+        aria-label="Новая группа"
+        title="Новая группа"
+        @click="openGroupCreate"
+      >
+        <template #icon>
+          <n-icon><FolderOutline /></n-icon>
+        </template>
+      </AppToolbarButton>
+      <AppToolbarButton
+        v-if="showMutatingActions"
         aria-label="Новый сервис"
         title="Новый сервис"
         @click="openCreatePage"
@@ -533,6 +650,21 @@ useEventListener(window, 'resize', () => {
     </n-spin>
 
     <template v-else>
+      <ServicesAvailabilityChart
+        v-if="hasServices"
+        :services="services"
+        scope-key="all"
+        class="services-page-chart"
+      />
+
+      <n-alert
+        v-if="groupActionError || groupsError"
+        type="error"
+        style="margin-bottom: 16px"
+      >
+        {{ groupActionError ?? groupsError }}
+      </n-alert>
+
       <div v-if="groupedSections.length" class="service-groups">
         <section
           v-for="section in groupedSections"
@@ -570,6 +702,38 @@ useEventListener(window, 'resize', () => {
                 Ошибка: {{ section.downCount }}
               </n-tag>
             </span>
+            <n-space
+              v-if="showMutatingActions && groupForSection(section.key)"
+              :size="8"
+              class="service-group__actions"
+              @click.stop
+            >
+              <n-button
+                circle
+                size="small"
+                :aria-label="`Изменить группу ${section.name}`"
+                title="Изменить"
+                @click="openGroupEdit(groupForSection(section.key)!, $event)"
+              >
+                <template #icon>
+                  <n-icon><CreateOutline /></n-icon>
+                </template>
+              </n-button>
+              <n-button
+                circle
+                size="small"
+                type="error"
+                ghost
+                :loading="deletingGroupId === section.key"
+                :aria-label="`Удалить группу ${section.name}`"
+                title="Удалить"
+                @click="openGroupDelete(groupForSection(section.key)!, $event)"
+              >
+                <template #icon>
+                  <n-icon><TrashOutline /></n-icon>
+                </template>
+              </n-button>
+            </n-space>
           </button>
 
           <div
@@ -614,6 +778,41 @@ useEventListener(window, 'resize', () => {
       <n-empty v-else-if="hasServices" description="Ничего не найдено по заданным фильтрам." />
       <n-empty v-else description="Нет настроенных сервисов." />
     </template>
+
+    <GroupFormModal
+      :show="showGroupModal"
+      :group="editingGroup"
+      @update:show="onGroupModalShowUpdate"
+      @created="onGroupSaved"
+      @updated="onGroupSaved"
+    />
+
+    <n-modal
+      :show="showDeleteGroupModal"
+      preset="card"
+      title="Удаление группы"
+      :bordered="false"
+      :mask-closable="!deletingGroupId"
+      :closable="!deletingGroupId"
+      to="body"
+      style="width: 480px; max-width: calc(100vw - 32px)"
+      @update:show="onDeleteGroupModalShowUpdate"
+    >
+      <n-text>
+        Удалить группу «{{ deletingGroup?.name }}»? Сервисы из неё останутся без группы.
+      </n-text>
+      <n-alert v-if="groupActionError" type="error" style="margin-top: 12px">
+        {{ groupActionError }}
+      </n-alert>
+      <template #footer>
+        <n-space justify="end">
+          <n-button :disabled="!!deletingGroupId" @click="closeGroupDelete">Отмена</n-button>
+          <n-button type="error" :loading="!!deletingGroupId" @click="onConfirmGroupDelete">
+            Удалить
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
   </PageLayout>
 </template>
 
@@ -662,6 +861,10 @@ useEventListener(window, 'resize', () => {
 
 .groups-expand-icon--up {
   transform: rotate(180deg);
+}
+
+.services-page-chart {
+  margin-bottom: 24px;
 }
 
 .service-groups {
@@ -731,6 +934,10 @@ useEventListener(window, 'resize', () => {
   flex-wrap: nowrap;
   gap: 8px;
   margin-left: auto;
+}
+
+.service-group__actions {
+  flex: 0 0 auto;
 }
 
 .service-group__collapse {
