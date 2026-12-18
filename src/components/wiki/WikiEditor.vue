@@ -392,7 +392,7 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 }
 
 .wiki-editor__body {
-  padding: 16px 60px 48px;
+  padding: 0px 60px 48px;
 }
 
 .wiki-editor__title {

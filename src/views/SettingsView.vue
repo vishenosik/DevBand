@@ -786,11 +786,11 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
 .settings-shell__main {
   flex: 1;
   min-width: 0;
-  padding: 8px 24px 32px;
+  padding: 0px 60px 48px;
 }
 
 .settings-shell__section-title {
-  margin: 12px 0 24px;
+  margin: 8px 0 24px;
 }
 
 .settings-panel {

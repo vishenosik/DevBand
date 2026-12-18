@@ -76,6 +76,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     ServiceForm: typeof import('./src/components/services/ServiceForm.vue')['default']
     ServicesAvailabilityChart: typeof import('./src/components/services/ServicesAvailabilityChart.vue')['default']
+    SettingsSectionNav: typeof import('./src/components/settings/SettingsSectionNav.vue')['default']
     WikiEditor: typeof import('./src/components/wiki/WikiEditor.vue')['default']
     WikiEditorToolbar: typeof import('./src/components/wiki/WikiEditorToolbar.vue')['default']
     WikiLinkPopover: typeof import('./src/components/wiki/WikiLinkPopover.vue')['default']
