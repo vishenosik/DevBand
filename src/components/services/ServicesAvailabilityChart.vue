@@ -288,7 +288,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
         tooltipFormat: 'dd.MM.yyyy HH:mm',
         displayFormats: {
           minute: 'HH:mm',
-          hour: 'dd.MM HH:mm',
+          hour: 'HH:mm',
           day: 'dd.MM',
         },
       },
@@ -493,13 +493,24 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+
+.availability-card :deep(.n-card-content) {
+  padding: 12px 16px;
+}
+
+.availability-card :deep(.n-card-header) {
+  padding: 12px 16px;
+}
+
 .availability-card {
   margin-bottom: 0;
 }
 
 .availability-toolbar {
   margin-bottom: 16px;
-  gap: 10px;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
 }
 
 .availability-toolbar__range {
@@ -539,7 +550,7 @@ onUnmounted(() => {
 
 .availability-chart {
   position: relative;
-  height: 320px;
+  height: 280px;
   width: 100%;
 }
 
@@ -549,6 +560,7 @@ onUnmounted(() => {
   .availability-toolbar__mode {
     flex: 1 1 100%;
     width: 100%;
+    padding: 0;
   }
 
   .availability-toolbar__mode-group {

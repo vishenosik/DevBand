@@ -865,6 +865,7 @@ useEventListener(window, 'resize', () => {
 
 .services-page-chart {
   margin-bottom: 24px;
+  border-radius: var(--radius);
 }
 
 .service-groups {
