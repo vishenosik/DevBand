@@ -15,16 +15,12 @@ import {
 import 'chartjs-adapter-date-fns'
 import { ru } from 'date-fns/locale'
 import { Line } from 'vue-chartjs'
-import { dateRuRU, ruRU } from 'naive-ui'
-import { AppToolbarBar, AppToolbarGroup } from '@app-toolbar'
+import { useThemeVars } from 'naive-ui'
+import { ChevronForwardOutline } from '@vicons/ionicons5'
 import { fetchServicesAvailability } from '../../api/services'
 import {
-  DEFAULT_RANGE_MS,
   LIVE_REFRESH_INTERVAL_MS,
-  MAX_RANGE_MS,
-  defaultRange,
   useAvailabilityChartSettings,
-  type DateRange,
 } from '../../composables/useAvailabilityChartSettings'
 import { useTheme } from '../../composables/useTheme'
 import { DEFAULT_SEMANTIC_COLORS } from '../../theme/palettes'
@@ -34,7 +30,6 @@ ChartJS.register(TimeScale, LinearScale, PointElement, LineElement, Tooltip, Leg
 
 const props = defineProps<{
   services: ServiceListItem[]
-  scopeKey?: string
 }>()
 
 const FETCH_DEBOUNCE_MS = 300
@@ -53,14 +48,24 @@ const SERIES_COLORS = [
 ]
 
 const { themeMode, activeColors } = useTheme()
-const { mode, range, setMode, setRange, getSelection, setSelection, refreshLiveRange } =
-  useAvailabilityChartSettings()
+const themeVars = useThemeVars()
+const { mode, range, refreshLiveRange } = useAvailabilityChartSettings()
 
-const selectedServiceIds = ref<string[]>([])
+const expanded = ref(false)
+
+const shellStyle = computed(() => ({
+  borderColor: themeVars.value.dividerColor,
+  backgroundColor: themeVars.value.cardColor,
+  '--availability-card-divider': themeVars.value.dividerColor,
+}))
+
+function toggleExpanded() {
+  expanded.value = !expanded.value
+}
+
 const series = ref<ServiceAvailability[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
-let activeScope = ''
 
 let fetchTimer: ReturnType<typeof setTimeout> | null = null
 let liveRefreshTimer: ReturnType<typeof setInterval> | null = null
@@ -98,84 +103,7 @@ watch(
   { immediate: true },
 )
 
-const rangeShortcuts = {
-  'Последний час': () => {
-    const to = Date.now()
-    return [to - 60 * 60_000, to] as DateRange
-  },
-  '24 часа': () => {
-    const to = Date.now()
-    return [to - DEFAULT_RANGE_MS, to] as DateRange
-  },
-  '7 дней': () => {
-    const to = Date.now()
-    return [to - MAX_RANGE_MS, to] as DateRange
-  },
-}
-
-const UNGROUPED_KEY = 'group:ungrouped'
-
-type ServiceTreeOption = {
-  label: string
-  key: string
-  children?: ServiceTreeOption[]
-}
-
-function compareByName(a: { name: string }, b: { name: string }) {
-  return a.name.localeCompare(b.name, 'ru')
-}
-
-function serviceLeaf(service: { id: string; name: string }): ServiceTreeOption {
-  return { label: service.name, key: service.id }
-}
-
-const allowedServiceIds = computed(() => new Set(chartServices.value.map((service) => service.id)))
-
-const serviceTreeOptions = computed<ServiceTreeOption[]>(() => {
-  const grouped = new Map<string, { name: string; services: ChartService[] }>()
-  const ungrouped: ChartService[] = []
-
-  for (const service of chartServices.value) {
-    if (!service.group_id) {
-      ungrouped.push(service)
-      continue
-    }
-    const existing = grouped.get(service.group_id)
-    if (existing) {
-      existing.services.push(service)
-      continue
-    }
-    grouped.set(service.group_id, {
-      name: service.groupName ?? 'Группа',
-      services: [service],
-    })
-  }
-
-  const options = [...grouped.entries()]
-    .sort((a, b) => a[1].name.localeCompare(b[1].name, 'ru'))
-    .map(([id, bucket]) => ({
-      label: bucket.name,
-      key: `group:${id}`,
-      children: [...bucket.services].sort(compareByName).map(serviceLeaf),
-    }))
-
-  if (ungrouped.length) {
-    options.push({
-      label: 'Без группы',
-      key: UNGROUPED_KEY,
-      children: [...ungrouped].sort(compareByName).map(serviceLeaf),
-    })
-  }
-
-  return options
-})
-
-const selectedServices = computed(() => {
-  const byId = new Map(chartServices.value.map((service) => [service.id, service]))
-  return selectedServiceIds.value
-    .map((id) => byId.get(id))
-    .filter((service): service is ChartService => service !== undefined)
-})
+const selectedServiceIds = computed(() => chartServices.value.map((service) => service.id))
 
 const palette = computed(() => {
   const colors = activeColors.value ?? DEFAULT_SEMANTIC_COLORS
@@ -204,7 +132,7 @@ const gridColor = computed(() =>
 )
 
 const chartData = computed<ChartData<'line', { x: number; y: number | null }[]>>(() => ({
-  datasets: selectedServices.value.map((service, index) => {
+  datasets: chartServices.value.map((service, index) => {
     const color = seriesColor(index)
     const availability = series.value.find((item) => item.service_id === service.id)
     return {
@@ -311,15 +239,6 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
   },
 }))
 
-function isDateDisabled(ts: number): boolean {
-  const now = Date.now()
-  return ts > now || ts < now - MAX_RANGE_MS
-}
-
-function onRangeUpdate(value: DateRange | null) {
-  setRange(value ?? defaultRange())
-}
-
 async function loadAvailability() {
   const ids = selectedServiceIds.value
   if (!ids.length) {
@@ -359,63 +278,14 @@ function scheduleFetch() {
   }, FETCH_DEBOUNCE_MS)
 }
 
-function sameIds(left: string[], right: string[]) {
-  return left.length === right.length && left.every((id, index) => id === right[index])
-}
-
-function assignSelectedIds(next: string[]) {
-  if (sameIds(selectedServiceIds.value, next)) return
-  selectedServiceIds.value = next
-}
-
-function currentScope() {
-  return props.scopeKey || 'ungrouped'
-}
-
-function onlyServiceIds(ids: Array<string | number> | null | undefined): string[] {
-  const allowed = allowedServiceIds.value
-  if (!ids?.length) return []
-  return ids.map(String).filter((id) => allowed.has(id))
-}
-
-function persistCurrentSelection() {
-  if (!activeScope) return
-  setSelection(activeScope, selectedServiceIds.value)
-}
-
-function onServicesUpdate(value: string | number | Array<string | number> | null) {
-  assignSelectedIds(Array.isArray(value) ? onlyServiceIds(value) : [])
-  persistCurrentSelection()
-}
-
-function onServiceNodeClick() {
-  return 'toggleCheck' as const
-}
-
-function syncSelection() {
-  const scope = currentScope()
-
-  if (scope !== activeScope) {
-    persistCurrentSelection()
-    activeScope = scope
-    assignSelectedIds(onlyServiceIds(getSelection(scope)))
-    return
-  }
-
-  assignSelectedIds(onlyServiceIds(selectedServiceIds.value))
-  persistCurrentSelection()
-}
-
-watch(
-  () => [currentScope(), chartServices.value.map((service) => service.id).join(',')],
-  syncSelection,
-  { immediate: true },
-)
-
-watch([selectedServiceIds, range], scheduleFetch, { deep: true, immediate: true })
+watch([selectedServiceIds, range, expanded], () => {
+  if (!expanded.value) return
+  scheduleFetch()
+}, { deep: true, immediate: true })
 
 onMounted(() => {
   liveRefreshTimer = setInterval(() => {
+    if (!expanded.value) return
     refreshLiveRange()
   }, LIVE_REFRESH_INTERVAL_MS)
 })
@@ -424,128 +294,122 @@ onUnmounted(() => {
   if (fetchTimer) clearTimeout(fetchTimer)
   if (liveRefreshTimer) clearInterval(liveRefreshTimer)
   fetchSeq += 1
-  persistCurrentSelection()
 })
 </script>
 
 <template>
-  <n-card title="Доступность" class="availability-card">
-    <AppToolbarBar class="availability-toolbar">
-      <AppToolbarGroup variant="embedded" class="availability-toolbar__range">
-      <n-config-provider
-        :locale="ruRU"
-        :date-locale="dateRuRU"
-        class="availability-toolbar__range-inner"
+  <section class="availability-card" :style="shellStyle">
+    <button
+      type="button"
+      class="availability-card__header"
+      :aria-expanded="expanded"
+      @click="toggleExpanded"
+    >
+      <n-icon
+        class="availability-card__chevron"
+        :class="{ 'availability-card__chevron--open': expanded }"
+        size="18"
       >
-        <n-date-picker
-          :value="range"
-          type="datetimerange"
-          format="dd.MM.yyyy HH:mm"
-          input-readonly
-          :clearable="false"
-          :shortcuts="rangeShortcuts"
-          :is-date-disabled="isDateDisabled"
-          class="availability-toolbar__range-picker"
-          @update:value="onRangeUpdate"
-        />
-      </n-config-provider>
-      </AppToolbarGroup>
-      <AppToolbarGroup variant="embedded" class="availability-toolbar__services-wrap">
-        <n-tree-select
-        :value="selectedServiceIds"
-        multiple
-        checkable
-        cascade
-        check-strategy="child"
-        filterable
-        clearable
-        consistent-menu-width
-        :options="serviceTreeOptions"
-        :override-default-node-click-behavior="onServiceNodeClick"
-        placeholder="Выберите сервисы"
-        max-tag-count="responsive"
-        class="availability-toolbar__services"
-        @update:value="onServicesUpdate"
-      />
-      </AppToolbarGroup>
-      <AppToolbarGroup variant="embedded" class="availability-toolbar__mode">
-        <n-radio-group :value="mode" class="availability-toolbar__mode-group" @update:value="setMode">
-        <n-radio-button value="uptime">Доступность, %</n-radio-button>
-        <n-radio-button value="latency">Задержка, мс</n-radio-button>
-      </n-radio-group>
-      </AppToolbarGroup>
-    </AppToolbarBar>
+        <ChevronForwardOutline />
+      </n-icon>
+      <span class="availability-card__title">Графики</span>
+    </button>
 
-    <n-alert v-if="error" type="error" style="margin-bottom: 12px">
-      {{ error }}
-    </n-alert>
+    <div
+      class="availability-card__collapse"
+      :class="{ 'availability-card__collapse--open': expanded }"
+    >
+      <div class="availability-card__collapse-inner" :inert="!expanded">
+        <div class="availability-card__body">
+          <n-alert v-if="error" type="error" style="margin-bottom: 12px">
+            {{ error }}
+          </n-alert>
 
-    <n-empty
-      v-if="!selectedServiceIds.length"
-      description="Выберите хотя бы один сервис, чтобы построить график."
-    />
-    <n-spin v-else :show="loading">
-      <div class="availability-chart">
-        <Line :key="chartRenderKey" :data="chartData" :options="chartOptions" />
+          <n-empty
+            v-if="!selectedServiceIds.length"
+            description="Нет сервисов по выбранным фильтрам."
+          />
+          <n-spin v-else :show="loading">
+            <div class="availability-chart">
+              <Line :key="chartRenderKey" :data="chartData" :options="chartOptions" />
+            </div>
+          </n-spin>
+        </div>
       </div>
-    </n-spin>
-  </n-card>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-
-.availability-card :deep(.n-card-content) {
-  padding: 12px 16px;
-}
-
-.availability-card :deep(.n-card-header) {
-  padding: 12px 16px;
-}
-
 .availability-card {
   margin-bottom: 0;
+  border: 1px solid;
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 
-.availability-toolbar {
-  margin-bottom: 16px;
-  gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-}
-
-.availability-toolbar__range {
-  flex: 1 1 280px;
-  min-width: 0;
-}
-
-.availability-toolbar__range-inner {
+.availability-card__header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 8px;
   width: 100%;
-}
-
-.availability-toolbar__services-wrap {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.availability-toolbar__range-picker {
-  width: 100%;
-}
-
-.availability-toolbar__range-picker :deep(.n-input__input-el) {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
-  caret-color: transparent;
 }
 
-.availability-toolbar__services {
-  width: 100%;
+.availability-card__header:hover {
+  background-color: var(--n-close-color-hover, rgba(255, 255, 255, 0.04));
 }
 
-.availability-toolbar__mode {
+.availability-card__chevron {
   flex: 0 0 auto;
+  transition: transform 0.2s ease;
 }
 
-.availability-toolbar__mode-group {
-  flex-wrap: nowrap;
+.availability-card__chevron--open {
+  transform: rotate(90deg);
+}
+
+.availability-card__title {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.availability-card__collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+
+.availability-card__collapse--open {
+  grid-template-rows: 1fr;
+}
+
+.availability-card__collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.availability-card__body {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--availability-card-divider);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.availability-card__collapse--open .availability-card__body {
+  opacity: 1;
+  transition-delay: 0.04s;
 }
 
 .availability-chart {
@@ -555,44 +419,8 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
-  .availability-toolbar__range,
-  .availability-toolbar__services-wrap,
-  .availability-toolbar__mode {
-    flex: 1 1 100%;
-    width: 100%;
-    padding: 0;
-  }
-
-  .availability-toolbar__mode-group {
-    width: 100%;
-  }
-
-  .availability-toolbar__mode-group :deep(.n-radio-button) {
-    flex: 1;
-  }
-
   .availability-chart {
     height: 260px;
   }
-}
-</style>
-
-<style>
-.n-date-panel--datetimerange .n-date-panel__vertical-divider,
-.n-date-panel--datetimerange .n-date-panel-calendar--end {
-  display: none;
-}
-
-.n-date-panel--datetimerange .n-date-panel-header {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 10px;
-}
-
-.n-date-panel--datetimerange .n-date-panel-header > * {
-  margin-right: 0 !important;
-  width: auto !important;
-  min-width: 0;
-  flex: none !important;
 }
 </style>

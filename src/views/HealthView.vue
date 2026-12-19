@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { onClickOutside, useEventListener } from '@vueuse/core'
-import { useThemeVars } from 'naive-ui'
+import { dateRuRU, ruRU, useThemeVars } from 'naive-ui'
 import {
   ChevronDownOutline,
   ChevronForwardOutline,
@@ -18,6 +18,13 @@ import GroupFormModal from '../components/services/GroupFormModal.vue'
 import ServicesAvailabilityChart from '../components/services/ServicesAvailabilityChart.vue'
 import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePwaMode } from '../composables/usePwaMode'
+import {
+  RANGE_SHORTCUTS,
+  defaultRange,
+  isDateDisabled,
+  useAvailabilityChartSettings,
+  type DateRange,
+} from '../composables/useAvailabilityChartSettings'
 import type { ServiceGroup, ServiceListItem, ServiceStatus } from '../types/services'
 import { isServiceAlertsMuted } from '../types/services'
 import type { useGroups } from '../composables/useGroups'
@@ -55,6 +62,8 @@ const searchQuery = ref('')
 const sortMode = ref<SortMode>('name')
 const standFilter = ref<string>(ALL_STANDS)
 const filtersOpen = ref(false)
+const { mode: chartMode, range: chartRange, setMode: setChartMode, setRange: setChartRange } =
+  useAvailabilityChartSettings()
 const expandedKeys = ref<string[]>([])
 const initializedKeys = new Set<string>()
 
@@ -456,6 +465,10 @@ const activeFilterCount = computed(() => {
   return count
 })
 
+const filterCountLabel = computed(() =>
+  activeFilterCount.value > 9 ? '9+' : String(activeFilterCount.value),
+)
+
 const filtersAnchorRef = ref<HTMLElement | null>(null)
 const filtersPanelRef = ref<HTMLElement | null>(null)
 const filtersPanelStyle = ref<Record<string, string>>({})
@@ -499,6 +512,10 @@ function resetFilters() {
   onStandFilter(ALL_STANDS)
 }
 
+function onChartRangeUpdate(value: DateRange | null) {
+  setChartRange(value ?? defaultRange())
+}
+
 function closeFilters() {
   filtersOpen.value = false
 }
@@ -520,7 +537,12 @@ onClickOutside(
     closeFilters()
   },
   {
-    ignore: () => [filtersAnchorRef.value, '.n-base-select-menu'],
+    ignore: () => [
+      filtersAnchorRef.value,
+      '.n-base-select-menu',
+      '.n-date-panel',
+      '.n-time-picker-panel',
+    ],
   },
 )
 
@@ -530,7 +552,10 @@ useEventListener(
   (event) => {
     if (!filtersOpen.value) return
     const target = event.target
-    if (target instanceof Element && target.closest('.service-filters, .n-base-select-menu')) {
+    if (
+      target instanceof Element &&
+      target.closest('.service-filters, .n-base-select-menu, .n-date-panel, .n-time-picker-panel')
+    ) {
       return
     }
     closeFilters()
@@ -567,20 +592,29 @@ useEventListener(window, 'resize', () => {
         </template>
       </AppToolbarButton>
       <div ref="filtersAnchorRef" class="service-filters-anchor">
-        <n-badge :value="activeFilterCount" :max="9" :show="activeFilterCount > 0">
-          <AppToolbarButton
-            :type="filtersOpen ? 'primary' : 'default'"
-            :aria-expanded="filtersOpen"
-            aria-controls="service-filters"
-            aria-label="Фильтры"
-            title="Фильтры"
-            @click="toggleFilters"
-          >
-            <template #icon>
-              <n-icon><FunnelOutline /></n-icon>
-            </template>
-          </AppToolbarButton>
-        </n-badge>
+        <AppToolbarButton
+          :type="filtersOpen ? 'primary' : 'default'"
+          :aria-expanded="filtersOpen"
+          aria-controls="service-filters"
+          :aria-label="activeFilterCount > 0 ? `Фильтры (${activeFilterCount})` : 'Фильтры'"
+          title="Фильтры"
+          @click="toggleFilters"
+        >
+          <template #icon>
+            <span class="service-filters-icon">
+              <Transition name="service-filters-icon">
+                <span
+                  v-if="activeFilterCount > 0"
+                  :key="`count-${filterCountLabel}`"
+                  class="service-filters-count"
+                >
+                  {{ filterCountLabel }}
+                </span>
+                <n-icon v-else key="funnel"><FunnelOutline /></n-icon>
+              </Transition>
+            </span>
+          </template>
+        </AppToolbarButton>
       </div>
       <AppToolbarButton
         v-if="showMutatingActions"
@@ -634,6 +668,33 @@ useEventListener(window, 'resize', () => {
             class="service-filters__sort"
           />
         </div>
+        <n-config-provider
+          v-if="hasServices"
+          :locale="ruRU"
+          :date-locale="dateRuRU"
+          class="service-filters__range"
+        >
+          <n-date-picker
+            :value="chartRange"
+            type="datetimerange"
+            format="dd.MM.yyyy HH:mm"
+            input-readonly
+            :clearable="false"
+            :shortcuts="RANGE_SHORTCUTS"
+            :is-date-disabled="isDateDisabled"
+            class="service-filters__range-picker"
+            @update:value="onChartRangeUpdate"
+          />
+        </n-config-provider>
+        <n-radio-group
+          v-if="hasServices"
+          :value="chartMode"
+          class="service-filters__mode"
+          @update:value="setChartMode"
+        >
+          <n-radio-button value="uptime">Доступность, %</n-radio-button>
+          <n-radio-button value="latency">Задержка, мс</n-radio-button>
+        </n-radio-group>
         <div class="service-filters__footer">
           <n-button :disabled="activeFilterCount === 0" @click="resetFilters">
             <template #icon>
@@ -652,8 +713,7 @@ useEventListener(window, 'resize', () => {
     <template v-else>
       <ServicesAvailabilityChart
         v-if="hasServices"
-        :services="services"
-        scope-key="all"
+        :services="filteredServices"
         class="services-page-chart"
       />
 
@@ -817,8 +877,52 @@ useEventListener(window, 'resize', () => {
 </template>
 
 <style scoped>
+
+* :deep(.n-tag) {
+  height: 28px;
+  border-radius: 14px;
+  padding: 0 10px;
+}
+
 .service-filters-anchor {
   display: flex;
+}
+
+.service-filters-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+.service-filters-icon :deep(.n-icon),
+.service-filters-count {
+  grid-area: 1 / 1;
+}
+
+.service-filters-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--n-text-color);
+}
+
+.service-filters-icon-enter-active,
+.service-filters-icon-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.service-filters-icon-enter-from,
+.service-filters-icon-leave-to {
+  opacity: 0;
+  transform: scale(0.72);
 }
 
 .service-filters {
@@ -835,7 +939,10 @@ useEventListener(window, 'resize', () => {
 
 .service-filters__search,
 .service-filters__stand,
-.service-filters__sort {
+.service-filters__sort,
+.service-filters__range,
+.service-filters__range-picker,
+.service-filters__mode {
   width: 100%;
   min-width: 0;
 }
@@ -850,9 +957,25 @@ useEventListener(window, 'resize', () => {
   flex: 1 1 50%;
 }
 
+.service-filters__range-picker :deep(.n-input__input-el) {
+  cursor: pointer;
+  caret-color: transparent;
+}
+
+.service-filters__mode {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
 .service-filters__footer {
   display: flex;
   justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .service-filters__mode :deep(.n-radio-button) {
+    flex: 1;
+  }
 }
 
 .groups-expand-icon {
@@ -1036,5 +1159,25 @@ useEventListener(window, 'resize', () => {
     font-size: 0.95rem;
     line-height: 1.45;
   }
+}
+</style>
+
+<style>
+.n-date-panel--datetimerange .n-date-panel__vertical-divider,
+.n-date-panel--datetimerange .n-date-panel-calendar--end {
+  display: none;
+}
+
+.n-date-panel--datetimerange .n-date-panel-header {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+
+.n-date-panel--datetimerange .n-date-panel-header > * {
+  margin-right: 0 !important;
+  width: auto !important;
+  min-width: 0;
+  flex: none !important;
 }
 </style>

@@ -26,6 +26,26 @@ export function defaultRange(): DateRange {
   return [to - DEFAULT_RANGE_MS, to]
 }
 
+export const RANGE_SHORTCUTS: Record<string, () => DateRange> = {
+  'Последний час': () => {
+    const to = Date.now()
+    return [to - 60 * 60_000, to]
+  },
+  '24 часа': () => {
+    const to = Date.now()
+    return [to - DEFAULT_RANGE_MS, to]
+  },
+  '7 дней': () => {
+    const to = Date.now()
+    return [to - MAX_RANGE_MS, to]
+  },
+}
+
+export function isDateDisabled(ts: number): boolean {
+  const now = Date.now()
+  return ts > now || ts < now - MAX_RANGE_MS
+}
+
 export function clampRange(value: DateRange): DateRange {
   let [from, to] = value
   if (to < from) [from, to] = [to, from]
