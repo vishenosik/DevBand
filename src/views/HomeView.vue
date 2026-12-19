@@ -7,10 +7,7 @@ import DevBandLogo from '../components/base/DevBandLogo.vue'
 <template>
   <PageLayout>
     <template #header>
-      <n-space align="center" :size="16">
-        <DevBandLogo :size="40" class="home-logo" />
-        <n-h1 style="margin: 0">DevBand</n-h1>
-      </n-space>
+      <DevBandLogo :size="40" class="home-logo" />
     </template>
 
     <n-space vertical :size="16" style="max-width: 720px">

@@ -8,7 +8,6 @@ import {
   MoonOutline,
   NotificationsOutline,
   PaperPlaneOutline,
-  SettingsOutline,
   SunnyOutline,
 } from '@vicons/ionicons5'
 import { AppToolbarButton, AppToolbarGroup, AppToolbarRail } from '@app-toolbar'
@@ -381,16 +380,6 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
   <PageLayout>
     <template #header>
       <div class="settings-page-header" :style="settingsStyle">
-        <div class="settings-page-header__title">
-          <n-icon
-            :size="28"
-            color="var(--n-primary-color)"
-            style="display: flex; align-items: center; line-height: 1"
-          >
-            <SettingsOutline />
-          </n-icon>
-          <n-h1 style="margin: 0">Настройки</n-h1>
-        </div>
         <AppToolbarRail centered class="settings-page-header__toolbar">
           <AppToolbarGroup aria-label="Разделы">
             <AppToolbarButton
@@ -697,15 +686,6 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
   display: flex;
   align-items: center;
   min-height: 2.25rem;
-}
-
-.settings-page-header__title {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
 }
 
 .settings-page-header__toolbar {

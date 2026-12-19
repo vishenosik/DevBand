@@ -15,7 +15,6 @@ import {
 import { ru } from 'date-fns/locale'
 import {
   AddOutline,
-  CalendarOutline,
   ChevronBackOutline,
   ChevronForwardOutline,
   CreateOutline,
@@ -230,19 +229,6 @@ async function onMemberModalShowUpdate(value: boolean) {
 
 <template>
   <PageLayout>
-    <template #header>
-      <n-space align="center" :size="12">
-        <n-icon
-          :size="28"
-          color="var(--n-primary-color)"
-          style="display: flex; align-items: center; line-height: 1;"
-        >
-          <CalendarOutline />
-        </n-icon>
-        <n-h1 style="margin: 0">Дежурства</n-h1>
-      </n-space>
-    </template>
-
     <template v-if="canMutate" #actions>
       <AppToolbarButton
         aria-label="Добавить сотрудника"

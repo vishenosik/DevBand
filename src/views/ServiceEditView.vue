@@ -24,10 +24,6 @@ const service = computed(() => {
   return details.value[serviceId.value] ?? null
 })
 
-const pageTitle = computed(() =>
-  isCreate.value ? 'Новый сервис' : `Редактирование: ${service.value?.name ?? 'Сервис'}`,
-)
-
 watch(
   () => (isCreate.value ? null : serviceId.value ?? null),
   async (id) => {
@@ -76,10 +72,6 @@ function onSubmit() {
 
 <template>
   <PageLayout>
-    <template #header>
-      <n-h1 style="margin: 0">{{ pageTitle }}</n-h1>
-    </template>
-
     <template v-if="showForm" #actions>
       <AppToolbarButton
         :disabled="formSaving"

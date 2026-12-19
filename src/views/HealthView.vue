@@ -570,10 +570,6 @@ useEventListener(window, 'resize', () => {
 
 <template>
   <PageLayout>
-    <template #header>
-      <n-h1 style="margin: 0">Сервисы</n-h1>
-    </template>
-
     <template #actions>
       <AppToolbarButton
         v-if="showGroupToolbar"

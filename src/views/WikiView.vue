@@ -447,7 +447,6 @@ onMounted(() => {
           >
             <BookOutline />
           </n-icon>
-          <n-h1 style="margin: 0">Вики</n-h1>
         </button>
         <AppToolbarRail centered class="wiki-page-header__toolbar">
           <AppToolbarGroup key="wiki-nav" aria-label="Разделы">
