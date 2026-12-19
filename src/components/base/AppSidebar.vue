@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { computed, h, ref, watch } from 'vue'
+import { computed, h, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
-import { BookOutline, CalendarOutline, CubeOutline, FolderOutline, SettingsOutline, StatsChartOutline } from '@vicons/ionicons5'
+import {
+  BookOutline,
+  CalendarOutline,
+  CubeOutline,
+  LogInOutline,
+  SettingsOutline,
+} from '@vicons/ionicons5'
+import { login, needsLogin } from '../../auth/keycloak'
 import type { MenuOption } from 'naive-ui'
 import DevBandLogo from './DevBandLogo.vue'
 
-const CHART_KEY = 'services-chart'
-const GROUPS_KEY = 'service-groups'
 const COLLAPSED_WIDTH = 60
 const LOGO_SIZE = 28
 /** Shared by expanded + collapsed menu and footer; change here to resize icons. */
@@ -17,31 +22,20 @@ const MENU_ROOT_INDENT = 16
 /** Icon left inset (expanded + collapsed): centers under the logo, never moves. */
 const menuIconPad = MENU_ROOT_INDENT + (LOGO_SIZE - MENU_ICON_SIZE) / 2
 const menuIconPadPx = `${menuIconPad}px`
-const menuIconSizePx = `${MENU_ICON_SIZE}px`
 const menuRootIndentPx = `${MENU_ROOT_INDENT}px`
 
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
-const expandedKeys = ref<string[]>([])
+const showLogin = needsLogin()
 
 const activeKey = computed(() => {
   if (route.path.startsWith('/settings')) return 'settings'
   if (route.path.startsWith('/wiki')) return 'wiki'
   if (route.path.startsWith('/duty')) return 'duty'
-  if (route.path.startsWith('/services/chart')) return CHART_KEY
-  if (route.path.startsWith('/services/groups')) return GROUPS_KEY
   if (route.path.startsWith('/services')) return 'services'
   return null
 })
-
-function openChart() {
-  void router.replace('/services/chart')
-}
-
-function openGroups() {
-  void router.replace('/services/groups')
-}
 
 const menuOptions = computed<MenuOption[]>(() => [
   {
@@ -53,42 +47,12 @@ const menuOptions = computed<MenuOption[]>(() => [
     },
   },
   {
-    label: () =>
-      h(
-        'a',
-        {
-          class: 'sidebar-services-label',
-          href: '/services',
-          onClick: (event: MouseEvent) => {
-            event.preventDefault()
-            event.stopPropagation()
-            if (!expandedKeys.value.includes('services')) {
-              expandedKeys.value = [...expandedKeys.value, 'services']
-            }
-            void router.replace('/services')
-          },
-        },
-        'Сервисы',
-      ),
+    label: 'Сервисы',
     key: 'services',
     icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
     onClick: () => {
       void router.replace('/services')
     },
-    children: [
-      {
-        label: 'Группы',
-        key: GROUPS_KEY,
-        icon: () => h(NIcon, null, { default: () => h(FolderOutline) }),
-        onClick: openGroups,
-      },
-      {
-        label: 'График',
-        key: CHART_KEY,
-        icon: () => h(NIcon, null, { default: () => h(StatsChartOutline) }),
-        onClick: openChart,
-      },
-    ],
   },
   {
     label: 'Дежурства',
@@ -100,39 +64,27 @@ const menuOptions = computed<MenuOption[]>(() => [
   },
 ])
 
-const footerMenuOptions: MenuOption[] = [
-  {
-    label: 'Настройки',
-    key: 'settings',
-    icon: () => h(NIcon, null, { default: () => h(SettingsOutline) }),
-  },
-]
-
-watch(
-  () => route.path,
-  (path) => {
-    if (path.startsWith('/services') && !expandedKeys.value.includes('services')) {
-      expandedKeys.value = [...expandedKeys.value, 'services']
-    }
-  },
-  { immediate: true },
-)
-
-function handleExpandedKeysUpdate(keys: (string | number)[]) {
-  expandedKeys.value = keys.map(String)
-}
+const footerMenuOptions = computed<MenuOption[]>(() => {
+  const items: MenuOption[] = [
+    {
+      label: 'Настройки',
+      key: 'settings',
+      icon: () => h(NIcon, null, { default: () => h(SettingsOutline) }),
+    },
+  ]
+  if (showLogin) {
+    items.push({
+      label: 'Войти',
+      key: 'login',
+      icon: () => h(NIcon, null, { default: () => h(LogInOutline) }),
+    })
+  }
+  return items
+})
 
 function handleMenuUpdate(key: string) {
   if (key === 'services') {
     void router.replace('/services')
-    return
-  }
-  if (key === GROUPS_KEY) {
-    openGroups()
-    return
-  }
-  if (key === CHART_KEY) {
-    openChart()
     return
   }
   if (key === 'wiki') {
@@ -146,6 +98,9 @@ function handleMenuUpdate(key: string) {
   if (key === 'settings') {
     void router.replace('/settings')
     return
+  }
+  if (key === 'login') {
+    login()
   }
 }
 </script>
@@ -173,7 +128,6 @@ function handleMenuUpdate(key: string) {
 
       <n-menu
         :value="activeKey"
-        :expanded-keys="expandedKeys"
         :collapsed="collapsed"
         :collapsed-width="COLLAPSED_WIDTH"
         :icon-size="MENU_ICON_SIZE"
@@ -183,7 +137,6 @@ function handleMenuUpdate(key: string) {
         :options="menuOptions"
         class="sidebar-menu"
         @update:value="handleMenuUpdate"
-        @update:expanded-keys="handleExpandedKeysUpdate"
       />
 
       <div class="sidebar-footer">
@@ -321,18 +274,6 @@ function handleMenuUpdate(key: string) {
 
 .app-sidebar :deep(.sidebar-menu.n-menu--collapsed .n-menu-item-content__icon) {
   margin-right: 0 !important;
-}
-
-.app-sidebar :deep(.sidebar-menu .sidebar-services-label) {
-  display: inline-flex;
-  align-items: center;
-  color: inherit;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.app-sidebar :deep(.sidebar-menu:not(.n-menu--collapsed) .n-submenu-children .n-menu-item-content) {
-  padding-left: calc(v-bind(menuIconPadPx) + v-bind(menuIconSizePx) + 8px) !important;
 }
 
 .sidebar-footer {

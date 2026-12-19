@@ -111,5 +111,13 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    test: {
+      environment: 'happy-dom',
+      include: ['src/**/*.{test,spec}.ts'],
+      alias: {
+        '@': resolve(__dirname, 'src'),
+        '@app-toolbar': resolve(__dirname, 'src/packages/app-toolbar'),
+      },
+    },
   }
 })

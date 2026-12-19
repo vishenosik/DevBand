@@ -1,5 +1,25 @@
 :root {
   --radius: 8px;
+  --card: oklch(1 0 0);
+  --border: oklch(0.922 0 0);
+}
+
+.dark {
+  --card: oklch(0.205 0 0);
+  --border: oklch(1 0 0 / 10%);
+}
+
+/* Prefer Naive UI tokens for surfaces when they exist on the theme tree. */
+.n-config-provider.app-root {
+  --card: var(--n-card-color, #ffffff);
+  --border: var(--n-divider-color, #e5e5e5);
+}
+
+.app-root.dark,
+.app-root.n-config-provider.dark,
+html.dark .n-config-provider.app-root {
+  --card: var(--n-card-color, #18181c);
+  --border: var(--n-divider-color, rgba(255, 255, 255, 0.09));
 }
 
 * {

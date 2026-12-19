@@ -50,7 +50,7 @@ defineOptions({ name: 'AppToolbarGroup' })
 
 .app-toolbar__group--embedded {
   gap: 8px;
-  padding: 6px 10px;
+  padding: 0px;
   border-radius: 18px;
 }
 

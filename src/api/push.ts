@@ -1,3 +1,5 @@
+import { apiHeaders } from './http'
+
 const PUSH_SUBSCRIBED_KEY = 'devband.push.subscribed'
 const PUSH_VAPID_KEY = 'devband.push.vapidPublicKey'
 
@@ -10,7 +12,9 @@ export type PushSubscriptionPayload = {
 }
 
 export async function fetchVapidPublicKey(): Promise<string> {
-  const res = await fetch('/api/push/vapid-public-key')
+  const res = await fetch('/api/push/vapid-public-key', {
+    headers: await apiHeaders(),
+  })
   if (!res.ok) {
     throw new Error('Не удалось получить VAPID-ключ')
   }
@@ -24,7 +28,7 @@ export async function fetchVapidPublicKey(): Promise<string> {
 export async function savePushSubscription(subscription: PushSubscriptionPayload): Promise<void> {
   const res = await fetch('/api/push/subscriptions', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await apiHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(subscription),
   })
   if (!res.ok) {
@@ -35,7 +39,7 @@ export async function savePushSubscription(subscription: PushSubscriptionPayload
 export async function deletePushSubscription(endpoint: string): Promise<void> {
   const res = await fetch('/api/push/subscriptions', {
     method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await apiHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ endpoint }),
   })
   if (!res.ok) {

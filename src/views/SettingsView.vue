@@ -1,7 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { MoonOutline, SunnyOutline } from '@vicons/ionicons5'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useThemeVars } from 'naive-ui'
+import {
+  ColorPaletteOutline,
+  ListOutline,
+  MoonOutline,
+  NotificationsOutline,
+  PaperPlaneOutline,
+  SettingsOutline,
+  SunnyOutline,
+} from '@vicons/ionicons5'
+import { AppToolbarButton, AppToolbarGroup, AppToolbarRail } from '@app-toolbar'
 import PageLayout from '../components/base/PageLayout.vue'
+import SettingsSectionNav, {
+  type SettingsNavItem,
+  type SettingsSectionId,
+} from '../components/settings/SettingsSectionNav.vue'
 import {
   isPushSupported,
   isPushSubscribedLocally,
@@ -22,6 +37,9 @@ import {
   type TelegramBot,
   type TelegramChat,
 } from '../api/telegram'
+import { isAuthEnabled, isAuthenticated } from '../auth/keycloak'
+import { useMobileLayout } from '../composables/useMobileLayout'
+import { usePermissionsState } from '../composables/usePermissions'
 import { useTheme } from '../composables/useTheme'
 import type { SemanticColors } from '../theme/colorUtils'
 import {
@@ -31,6 +49,24 @@ import {
   SEMANTIC_COLOR_FIELDS,
   findPalettePreset,
 } from '../theme/palettes'
+
+const SETTINGS_SECTION_IDS = ['notifications', 'telegram', 'appearance'] as const
+
+function isSettingsSectionId(value: string | undefined): value is SettingsSectionId {
+  return SETTINGS_SECTION_IDS.includes(value as SettingsSectionId)
+}
+
+const route = useRoute()
+const router = useRouter()
+const { isMobile } = useMobileLayout()
+const themeVars = useThemeVars()
+const settingsStyle = computed(() => ({
+  '--settings-text': themeVars.value.textColor1,
+  '--settings-primary': themeVars.value.primaryColor,
+  '--app-toolbar-surface': themeVars.value.cardColor,
+  '--app-toolbar-border': themeVars.value.dividerColor,
+  color: themeVars.value.textColor1,
+}))
 
 const {
   themeMode,
@@ -56,6 +92,88 @@ const editableColors = computed<SemanticColors>(() => {
   return preset?.colors ?? customColors.value
 })
 
+const { canTelegramSettings } = usePermissionsState()
+
+const navItems = computed<SettingsNavItem[]>(() => {
+  const items: SettingsNavItem[] = [
+    {
+      id: 'notifications',
+      label: 'Уведомления',
+      icon: NotificationsOutline,
+    },
+  ]
+  if (canTelegramSettings.value) {
+    items.push({
+      id: 'telegram',
+      label: 'Telegram',
+      icon: PaperPlaneOutline,
+    })
+  }
+  items.push({
+    id: 'appearance',
+    label: 'Внешний вид',
+    icon: ColorPaletteOutline,
+  })
+  return items
+})
+
+const navOpen = ref(false)
+const navVisible = ref(true)
+const isNavShown = computed(() => (isMobile.value ? navOpen.value : navVisible.value))
+
+function toggleNav() {
+  if (isMobile.value) {
+    navOpen.value = !navOpen.value
+    return
+  }
+  navVisible.value = !navVisible.value
+}
+
+const activeSection = computed<SettingsSectionId>(() => {
+  const param = route.params.section
+  const raw = Array.isArray(param) ? param[0] : param
+  if (isSettingsSectionId(raw) && navItems.value.some((item) => item.id === raw)) {
+    return raw
+  }
+  return navItems.value[0]?.id ?? 'notifications'
+})
+
+const activeSectionLabel = computed(
+  () => navItems.value.find((item) => item.id === activeSection.value)?.label ?? 'Настройки',
+)
+
+function selectSection(id: SettingsSectionId) {
+  if (isMobile.value) {
+    navOpen.value = false
+  }
+  void router.replace({ name: 'settings', params: { section: id } })
+}
+
+watch(
+  () => [route.params.section, navItems.value.map((item) => item.id).join(',')] as const,
+  () => {
+    const param = route.params.section
+    const raw = Array.isArray(param) ? param[0] : param
+    const fallback = navItems.value[0]?.id ?? 'notifications'
+
+    if (!raw) {
+      if (route.name === 'settings') {
+        void router.replace({ name: 'settings', params: { section: fallback } })
+      }
+      return
+    }
+
+    if (!isSettingsSectionId(raw) || !navItems.value.some((item) => item.id === raw)) {
+      void router.replace({ name: 'settings', params: { section: fallback } })
+    }
+  },
+  { immediate: true },
+)
+
+const authEnabled = isAuthEnabled()
+const loggedIn = isAuthenticated()
+const canUsePush = !authEnabled || loggedIn
+
 const pushSupported = isPushSupported()
 const pushEnabled = ref(isPushSubscribedLocally())
 const pushLoading = ref(false)
@@ -78,15 +196,21 @@ const dutyPreviewLoading = ref(false)
 const dutySaving = ref(false)
 
 onMounted(async () => {
-  if (pushSupported) {
-    try {
-      pushEnabled.value = await syncPushSubscriptionState()
-    } catch {
-      pushEnabled.value = isPushSubscribedLocally()
-    }
+  if (!canUsePush || !pushSupported) return
+  try {
+    pushEnabled.value = await syncPushSubscriptionState()
+  } catch {
+    pushEnabled.value = isPushSubscribedLocally()
   }
-  await loadTelegram()
 })
+
+watch(
+  canTelegramSettings,
+  (allowed) => {
+    if (allowed) void loadTelegram()
+  },
+  { immediate: true },
+)
 
 async function onPushToggle(value: boolean) {
   if (pushLoading.value) return
@@ -256,267 +380,432 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
 <template>
   <PageLayout>
     <template #header>
-      <n-h1 style="margin: 0">Настройки</n-h1>
+      <div class="settings-page-header" :style="settingsStyle">
+        <div class="settings-page-header__title">
+          <n-icon
+            :size="28"
+            color="var(--n-primary-color)"
+            style="display: flex; align-items: center; line-height: 1"
+          >
+            <SettingsOutline />
+          </n-icon>
+          <n-h1 style="margin: 0">Настройки</n-h1>
+        </div>
+        <AppToolbarRail centered class="settings-page-header__toolbar">
+          <AppToolbarGroup aria-label="Разделы">
+            <AppToolbarButton
+              :type="isNavShown ? 'primary' : 'default'"
+              :aria-pressed="isNavShown"
+              :aria-label="isNavShown ? 'Скрыть разделы' : 'Показать разделы'"
+              :title="isNavShown ? 'Скрыть разделы' : 'Показать разделы'"
+              @click="toggleNav"
+            >
+              <template #icon>
+                <n-icon :size="20"><ListOutline /></n-icon>
+              </template>
+            </AppToolbarButton>
+          </AppToolbarGroup>
+        </AppToolbarRail>
+      </div>
     </template>
 
-    <n-space vertical :size="16" class="settings-content">
-      <n-card title="Уведомления">
-        <n-space vertical :size="12">
-          <n-text depth="3">
-            Получать push-уведомления после порога ошибок подряд, не чаще одного раза на инцидент.
-            Работает в установленном PWA и в браузере при выданном разрешении.
-          </n-text>
-
-          <n-alert v-if="!pushSupported" type="warning" :bordered="false">
-            Этот браузер не поддерживает Web Push.
-          </n-alert>
-
-          <n-space v-else align="center" justify="space-between">
-            <n-text>Push-уведомления о статусе</n-text>
-            <n-switch
-              :value="pushEnabled"
-              :loading="pushLoading"
-              @update:value="onPushToggle"
-            />
-          </n-space>
-
-          <n-alert v-if="pushError" type="error" :bordered="false">
-            {{ pushError }}
-          </n-alert>
-        </n-space>
-      </n-card>
-
-      <n-card title="Telegram">
-        <n-spin :show="telegramLoading">
-          <n-space vertical :size="12">
-            <n-text depth="3">
-              Токен бота задаётся только в окружении сервера
-              (<n-text code>TELEGRAM_BOT_TOKEN</n-text>) и в интерфейс не передаётся. Напишите боту
-              <n-text code>/start &lt;ключ&gt;</n-text>, чтобы подписаться. Ключ тоже задаётся в
-              окружении и в интерфейсе не показывается. В группах бот видит команды, если privacy
-              mode выключен у BotFather или бота добавили как администратора.
-            </n-text>
-
-            <n-alert v-if="telegramBot && !telegramBot.configured" type="warning" :bordered="false">
-              Токен бота не задан в окружении сервера. Уведомления и проверка бота недоступны.
-            </n-alert>
-
-            <n-alert v-else-if="telegramBot?.configured" type="success" :bordered="false">
-              Токен бота задан в окружении сервера
-              <template v-if="telegramBot.bot_username">
-                · проверен как @{{ telegramBot.bot_username }}
-              </template>
-            </n-alert>
-
-            <n-button
-              :disabled="!telegramBot?.configured"
-              :loading="telegramValidating"
-              @click="onValidateTelegramBot"
-            >
-              Проверить бота
-            </n-button>
-
-            <n-divider />
-
-            <n-text strong>Чаты</n-text>
-            <n-empty v-if="!telegramChats.length" description="Пока никто не подписался через /start" />
-            <n-table v-else :bordered="false" :single-line="false">
-              <thead>
-                <tr>
-                  <th>Чат</th>
-                  <th>Включён</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="chat in telegramChats" :key="chat.id">
-                  <td>
-                    <n-text>{{ chatLabel(chat) }}</n-text>
-                    <n-text v-if="chat.chat_type" depth="3"> · {{ chat.chat_type }}</n-text>
-                  </td>
-                  <td>
-                    <n-switch
-                      :value="chat.enabled"
-                      @update:value="(value: boolean) => onToggleChat(chat, value)"
-                    />
-                  </td>
-                  <td>
-                    <n-button size="small" quaternary type="error" @click="onDeleteChat(chat.id)">
-                      Удалить
-                    </n-button>
-                  </td>
-                </tr>
-              </tbody>
-            </n-table>
-
-            <n-divider />
-
-            <n-text strong>Шаблон уведомления</n-text>
-            <n-space align="center" justify="space-between">
-              <n-text>Шаблон включён</n-text>
-              <n-switch v-model:value="telegramTemplateEnabled" />
-            </n-space>
-            <n-input
-              v-model:value="telegramTemplateBody"
-              type="textarea"
-              :rows="8"
-              placeholder="Go text/template"
-              class="mono"
-            />
-            <n-space>
-              <n-button :loading="telegramSaving" @click="onSaveTelegramTemplate">
-                Сохранить шаблон
-              </n-button>
-              <n-button :loading="telegramPreviewLoading" @click="onPreviewTelegramTemplate">
-                Превью
-              </n-button>
-            </n-space>
-            <n-alert v-if="telegramPreview" type="info" :bordered="false">
-              <pre class="telegram-preview">{{ telegramPreview }}</pre>
-            </n-alert>
-
-            <n-divider />
-
-            <n-text strong>Шаблон дежурства</n-text>
-            <n-text depth="3">
-              Отправляется в чаты в начале рабочего дня и по команде
-              <n-text code>/duty</n-text>. Используйте
-              <n-text code>{{ dutyMentionPlaceholder }}</n-text>, чтобы отметить дежурного.
-            </n-text>
-            <n-space align="center" justify="space-between">
-              <n-text>Шаблон включён</n-text>
-              <n-switch v-model:value="dutyTemplateEnabled" />
-            </n-space>
-            <n-input
-              v-model:value="dutyTemplateBody"
-              type="textarea"
-              :rows="8"
-              placeholder="Go text/template"
-              class="mono"
-            />
-            <n-space>
-              <n-button :loading="dutySaving" @click="onSaveDutyTemplate">
-                Сохранить шаблон дежурства
-              </n-button>
-              <n-button :loading="dutyPreviewLoading" @click="onPreviewDutyTemplate">
-                Превью
-              </n-button>
-            </n-space>
-            <n-alert v-if="dutyPreview" type="info" :bordered="false">
-              <pre class="telegram-preview">{{ dutyPreview }}</pre>
-            </n-alert>
-
-            <n-alert v-if="telegramError" type="error" :bordered="false">
-              {{ telegramError }}
-            </n-alert>
-          </n-space>
-        </n-spin>
-      </n-card>
-
-      <n-card title="Тема оформления">
-        <n-space align="center" :size="12">
-          <n-icon :depth="isDark ? 3 : 1" size="20">
-            <SunnyOutline />
-          </n-icon>
-          <n-text :depth="isDark ? 3 : 1">Светлая</n-text>
-          <n-switch v-model:value="isDark" size="large" />
-          <n-text :depth="isDark ? 1 : 3">Тёмная</n-text>
-          <n-icon :depth="isDark ? 1 : 3" size="20">
-            <MoonOutline />
-          </n-icon>
-        </n-space>
-      </n-card>
-
-      <n-card title="Цветовая палитра">
-        <n-space vertical :size="16">
-          <n-text depth="3">
-            Настройки сохраняются в браузере и применяются только для текущего пользователя на этом
-            устройстве.
-          </n-text>
-
-          <div class="palette-grid">
-            <button
-              v-for="preset in PALETTE_PRESETS"
-              :key="preset.id"
-              type="button"
-              class="palette-option"
-              :class="{ 'palette-option--active': isPresetActive(preset.id) }"
-              @click="selectPreset(preset.id)"
-            >
-              <span class="palette-option__swatches">
-                <span
-                  v-for="colorKey in ['primary', 'success', 'warning', 'error', 'info']"
-                  :key="colorKey"
-                  class="palette-option__swatch"
-                  :style="{ backgroundColor: preset.colors[colorKey as keyof SemanticColors] }"
-                />
-              </span>
-              <span class="palette-option__label">{{ preset.label }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="palette-option"
-              :class="{ 'palette-option--active': isPresetActive(CUSTOM_PALETTE_ID) }"
-              @click="selectPreset(CUSTOM_PALETTE_ID)"
-            >
-              <span class="palette-option__swatches palette-option__swatches--custom">
-                <span
-                  v-for="colorKey in ['primary', 'success', 'warning', 'error', 'info']"
-                  :key="colorKey"
-                  class="palette-option__swatch"
-                  :style="{ backgroundColor: editableColors[colorKey as keyof SemanticColors] }"
-                />
-              </span>
-              <span class="palette-option__label">Своя палитра</span>
-            </button>
-          </div>
-
-          <n-divider />
-
-          <n-space justify="space-between" align="center">
-            <n-text strong>Основные цвета интерфейса</n-text>
-            <n-button
-              v-if="paletteId !== DEFAULT_PALETTE_ID"
-              quaternary
-              size="small"
-              @click="resetPalette"
-            >
-              Сбросить
-            </n-button>
-          </n-space>
-
-          <div class="color-fields">
-            <div v-for="field in SEMANTIC_COLOR_FIELDS" :key="field.key" class="color-field">
-              <n-text>{{ field.label }}</n-text>
-              <n-color-picker
-                :value="editableColors[field.key]"
-                :show-alpha="false"
-                size="small"
-                @update:value="(value: string | null) => updateColor(field.key, value)"
+    <div class="settings-shell" :style="settingsStyle">
+      <Transition name="settings-nav">
+        <aside v-if="!isMobile && navVisible" class="settings-shell__nav">
+          <n-scrollbar class="settings-shell__nav-scroll">
+            <div class="settings-shell__nav-inner">
+              <SettingsSectionNav
+                :items="navItems"
+                :active-id="activeSection"
+                @select="selectSection"
               />
             </div>
-          </div>
+          </n-scrollbar>
+        </aside>
+      </Transition>
 
-          <n-alert v-if="activeColors" type="info" :bordered="false">
-            Изменения применяются сразу ко всему интерфейсу: кнопкам, ссылкам, статусам и
-            акцентным элементам.
-          </n-alert>
-        </n-space>
-      </n-card>
-    </n-space>
+      <section class="settings-shell__main">
+        <n-h2 class="settings-shell__section-title">{{ activeSectionLabel }}</n-h2>
+
+        <div v-show="activeSection === 'notifications'" class="settings-panel">
+          <n-space vertical :size="12">
+            <n-text depth="3">
+              Получать push-уведомления после порога ошибок подряд, не чаще одного раза на инцидент.
+              Работает в установленном PWA и в браузере при выданном разрешении.
+            </n-text>
+
+            <n-alert v-if="!pushSupported" type="warning" :bordered="false">
+              Этот браузер не поддерживает Web Push.
+            </n-alert>
+
+            <n-space v-else align="center" justify="space-between">
+              <n-text>Push-уведомления о статусе</n-text>
+              <n-switch
+                :value="pushEnabled"
+                :loading="pushLoading"
+                @update:value="onPushToggle"
+              />
+            </n-space>
+
+            <n-alert v-if="pushError" type="error" :bordered="false">
+              {{ pushError }}
+            </n-alert>
+          </n-space>
+        </div>
+
+        <div v-show="activeSection === 'telegram'" class="settings-panel">
+          <n-spin :show="telegramLoading">
+            <n-space vertical :size="12">
+              <n-text depth="3">
+                Токен бота задаётся только в окружении сервера
+                (<n-text code>TELEGRAM_BOT_TOKEN</n-text>) и в интерфейс не передаётся. Напишите
+                боту
+                <n-text code>/start &lt;ключ&gt;</n-text>, чтобы подписаться. Ключ тоже задаётся в
+                окружении и в интерфейсе не показывается. В группах бот видит команды, если privacy
+                mode выключен у BotFather или бота добавили как администратора.
+              </n-text>
+
+              <n-alert v-if="telegramBot && !telegramBot.configured" type="warning" :bordered="false">
+                Токен бота не задан в окружении сервера. Уведомления и проверка бота недоступны.
+              </n-alert>
+
+              <n-alert v-else-if="telegramBot?.configured" type="success" :bordered="false">
+                Токен бота задан в окружении сервера
+                <template v-if="telegramBot.bot_username">
+                  · проверен как @{{ telegramBot.bot_username }}
+                </template>
+              </n-alert>
+
+              <n-button
+                :disabled="!telegramBot?.configured"
+                :loading="telegramValidating"
+                @click="onValidateTelegramBot"
+              >
+                Проверить бота
+              </n-button>
+
+              <n-divider />
+
+              <n-text strong>Чаты</n-text>
+              <n-empty v-if="!telegramChats.length" description="Пока никто не подписался через /start" />
+              <n-table v-else :bordered="false" :single-line="false">
+                <thead>
+                  <tr>
+                    <th>Чат</th>
+                    <th>Включён</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="chat in telegramChats" :key="chat.id">
+                    <td>
+                      <n-text>{{ chatLabel(chat) }}</n-text>
+                      <n-text v-if="chat.chat_type" depth="3"> · {{ chat.chat_type }}</n-text>
+                    </td>
+                    <td>
+                      <n-switch
+                        :value="chat.enabled"
+                        @update:value="(value: boolean) => onToggleChat(chat, value)"
+                      />
+                    </td>
+                    <td>
+                      <n-button size="small" quaternary type="error" @click="onDeleteChat(chat.id)">
+                        Удалить
+                      </n-button>
+                    </td>
+                  </tr>
+                </tbody>
+              </n-table>
+
+              <n-divider />
+
+              <n-text strong>Шаблон уведомления</n-text>
+              <n-space align="center" justify="space-between">
+                <n-text>Шаблон включён</n-text>
+                <n-switch v-model:value="telegramTemplateEnabled" />
+              </n-space>
+              <n-input
+                v-model:value="telegramTemplateBody"
+                type="textarea"
+                :rows="8"
+                placeholder="Go text/template"
+                class="mono"
+              />
+              <n-space>
+                <n-button :loading="telegramSaving" @click="onSaveTelegramTemplate">
+                  Сохранить шаблон
+                </n-button>
+                <n-button :loading="telegramPreviewLoading" @click="onPreviewTelegramTemplate">
+                  Превью
+                </n-button>
+              </n-space>
+              <n-alert v-if="telegramPreview" type="info" :bordered="false">
+                <pre class="telegram-preview">{{ telegramPreview }}</pre>
+              </n-alert>
+
+              <n-divider />
+
+              <n-text strong>Шаблон дежурства</n-text>
+              <n-text depth="3">
+                Отправляется в чаты в начале рабочего дня и по команде
+                <n-text code>/duty</n-text>. Используйте
+                <n-text code>{{ dutyMentionPlaceholder }}</n-text>, чтобы отметить дежурного.
+              </n-text>
+              <n-space align="center" justify="space-between">
+                <n-text>Шаблон включён</n-text>
+                <n-switch v-model:value="dutyTemplateEnabled" />
+              </n-space>
+              <n-input
+                v-model:value="dutyTemplateBody"
+                type="textarea"
+                :rows="8"
+                placeholder="Go text/template"
+                class="mono"
+              />
+              <n-space>
+                <n-button :loading="dutySaving" @click="onSaveDutyTemplate">
+                  Сохранить шаблон дежурства
+                </n-button>
+                <n-button :loading="dutyPreviewLoading" @click="onPreviewDutyTemplate">
+                  Превью
+                </n-button>
+              </n-space>
+              <n-alert v-if="dutyPreview" type="info" :bordered="false">
+                <pre class="telegram-preview">{{ dutyPreview }}</pre>
+              </n-alert>
+
+              <n-alert v-if="telegramError" type="error" :bordered="false">
+                {{ telegramError }}
+              </n-alert>
+            </n-space>
+          </n-spin>
+        </div>
+
+        <div v-show="activeSection === 'appearance'" class="settings-panel">
+          <n-space vertical :size="16">
+            <n-text depth="3">
+              Настройки сохраняются в браузере и применяются только для текущего пользователя на этом
+              устройстве.
+            </n-text>
+
+            <n-text strong>Тема</n-text>
+
+            <n-space align="center" :size="12">
+              <n-icon :depth="isDark ? 3 : 1" size="20">
+                <SunnyOutline />
+              </n-icon>
+              <n-text :depth="isDark ? 3 : 1">Светлая</n-text>
+              <n-switch v-model:value="isDark" size="large" />
+              <n-text :depth="isDark ? 1 : 3">Тёмная</n-text>
+              <n-icon :depth="isDark ? 1 : 3" size="20">
+                <MoonOutline />
+              </n-icon>
+            </n-space>
+
+            <n-divider />
+
+            <n-text strong>Цветовая палитра</n-text>
+
+            <div class="palette-grid">
+              <button
+                v-for="preset in PALETTE_PRESETS"
+                :key="preset.id"
+                type="button"
+                class="palette-option"
+                :class="{ 'palette-option--active': isPresetActive(preset.id) }"
+                @click="selectPreset(preset.id)"
+              >
+                <span class="palette-option__swatches">
+                  <span
+                    v-for="colorKey in ['primary', 'success', 'warning', 'error', 'info']"
+                    :key="colorKey"
+                    class="palette-option__swatch"
+                    :style="{ backgroundColor: preset.colors[colorKey as keyof SemanticColors] }"
+                  />
+                </span>
+                <span class="palette-option__label">{{ preset.label }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="palette-option"
+                :class="{ 'palette-option--active': isPresetActive(CUSTOM_PALETTE_ID) }"
+                @click="selectPreset(CUSTOM_PALETTE_ID)"
+              >
+                <span class="palette-option__swatches palette-option__swatches--custom">
+                  <span
+                    v-for="colorKey in ['primary', 'success', 'warning', 'error', 'info']"
+                    :key="colorKey"
+                    class="palette-option__swatch"
+                    :style="{ backgroundColor: editableColors[colorKey as keyof SemanticColors] }"
+                  />
+                </span>
+                <span class="palette-option__label">Своя палитра</span>
+              </button>
+            </div>
+
+            <n-divider />
+
+            <n-space justify="space-between" align="center">
+              <n-text strong>Основные цвета интерфейса</n-text>
+              <n-button
+                v-if="paletteId !== DEFAULT_PALETTE_ID"
+                quaternary
+                size="small"
+                @click="resetPalette"
+              >
+                Сбросить
+              </n-button>
+            </n-space>
+
+            <div class="color-fields">
+              <div v-for="field in SEMANTIC_COLOR_FIELDS" :key="field.key" class="color-field">
+                <n-text>{{ field.label }}</n-text>
+                <n-color-picker
+                  :value="editableColors[field.key]"
+                  :show-alpha="false"
+                  size="small"
+                  @update:value="(value: string | null) => updateColor(field.key, value)"
+                />
+              </div>
+            </div>
+
+            <n-alert v-if="activeColors" type="info" :bordered="false">
+              Изменения применяются сразу ко всему интерфейсу: кнопкам, ссылкам, статусам и
+              акцентным элементам.
+            </n-alert>
+          </n-space>
+        </div>
+      </section>
+    </div>
+
+    <n-drawer v-model:show="navOpen" placement="left" :width="300">
+      <n-drawer-content title="Разделы" closable :native-scrollbar="false">
+        <SettingsSectionNav
+          :items="navItems"
+          :active-id="activeSection"
+          @select="selectSection"
+        />
+      </n-drawer-content>
+    </n-drawer>
   </PageLayout>
 </template>
 
 <style scoped>
-.settings-content {
-  max-width: 640px;
+.settings-page-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+}
+
+.settings-page-header__title {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.settings-page-header__toolbar {
+  pointer-events: none;
+}
+
+.settings-page-header__toolbar :deep(.app-toolbar__group),
+.settings-page-header__toolbar :deep(.app-toolbar__btn) {
+  pointer-events: auto;
+}
+
+.settings-shell {
+  display: flex;
+  align-items: flex-start;
+  box-sizing: border-box;
+  margin: -24px -32px -32px;
+  min-height: calc(100vh - 5rem);
+}
+
+.settings-shell__nav {
+  width: 280px;
+  flex-shrink: 0;
+  position: sticky;
+  top: var(--page-header-height, 4rem);
+  align-self: flex-start;
+  height: calc(100vh - var(--page-header-height, 4rem));
+  max-height: calc(100vh - var(--page-header-height, 4rem));
+  overflow: hidden;
+  background: transparent;
+  color: var(--settings-text, inherit);
+  z-index: 1;
+}
+
+.settings-shell__nav-scroll {
+  height: 100%;
+}
+
+.settings-shell__nav-scroll :deep(.n-scrollbar-container) {
+  max-height: 100%;
+}
+
+.settings-shell__nav-inner {
+  width: 280px;
+  padding: 8px 12px 24px;
+  box-sizing: border-box;
+}
+
+.settings-nav-enter-active,
+.settings-nav-leave-active {
+  overflow: hidden;
+  transition:
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-nav-enter-active .settings-shell__nav-inner,
+.settings-nav-leave-active .settings-shell__nav-inner {
+  transition:
+    opacity 0.24s ease,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-nav-enter-from,
+.settings-nav-leave-to {
+  width: 0;
+  opacity: 0;
+  transform: translateX(-16px);
+}
+
+.settings-nav-enter-from .settings-shell__nav-inner,
+.settings-nav-leave-to .settings-shell__nav-inner {
+  opacity: 0;
+  transform: translateX(-8px) scale(0.98);
+  transform-origin: left center;
+}
+
+.settings-shell__main {
+  flex: 1;
+  min-width: 0;
+  padding: 0px 60px 48px;
+}
+
+.settings-shell__section-title {
+  margin: 8px 0 24px;
+}
+
+.settings-panel {
+  max-width: none;
 }
 
 .telegram-preview {
   margin: 0;
   white-space: pre-wrap;
   font-family: inherit;
+}
+
+.mono :deep(.n-input__input-el) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
 }
 
 .palette-grid {
@@ -531,9 +820,9 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
   align-items: stretch;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--n-border-color);
-  border-radius: var(--radius);
-  background: var(--n-color);
+  border: 1px solid var(--n-border-color, var(--border));
+  border-radius: 8px;
+  background: var(--n-color, var(--card));
   cursor: pointer;
   text-align: left;
   transition:
@@ -587,8 +876,13 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
 }
 
 @media (max-width: 768px) {
-  .settings-content {
-    max-width: none;
+  .settings-shell {
+    margin: -16px;
+    min-height: 0;
+  }
+
+  .settings-shell__main {
+    padding: 8px 16px 24px;
   }
 
   .palette-grid {

@@ -1,50 +1,31 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   BookOutline,
   CalendarOutline,
-  ChevronDownOutline,
   CubeOutline,
-  FolderOutline,
   HomeOutline,
+  LogInOutline,
   SettingsOutline,
-  StatsChartOutline,
 } from '@vicons/ionicons5'
+import { login, needsLogin } from '../../auth/keycloak'
 import DevBandLogo from './DevBandLogo.vue'
+
+const showLogin = needsLogin()
 
 const show = defineModel<boolean>('show', { default: false })
 
 const route = useRoute()
 const router = useRouter()
 
-const servicesExpanded = ref(false)
-
 const activeKey = computed(() => {
   if (route.path === '/') return 'home'
   if (route.path.startsWith('/wiki')) return 'wiki'
   if (route.path.startsWith('/duty')) return 'duty'
   if (route.path.startsWith('/settings')) return 'settings'
-  if (route.path.startsWith('/services/chart')) return 'services-chart'
-  if (route.path.startsWith('/services/groups')) return 'service-groups'
   if (route.path.startsWith('/services')) return 'services'
   return null
-})
-
-watch(
-  () => route.path,
-  (path) => {
-    if (path.startsWith('/services')) {
-      servicesExpanded.value = true
-    }
-  },
-  { immediate: true },
-)
-
-watch(show, (visible) => {
-  if (visible && route.path.startsWith('/services')) {
-    servicesExpanded.value = true
-  }
 })
 
 function go(to: string) {
@@ -54,8 +35,9 @@ function go(to: string) {
   }
 }
 
-function toggleServicesExpanded() {
-  servicesExpanded.value = !servicesExpanded.value
+function onLogin() {
+  show.value = false
+  login()
 }
 </script>
 
@@ -101,61 +83,15 @@ function toggleServicesExpanded() {
           <span>Вики</span>
         </button>
 
-        <div class="nav-item-group">
-          <div
-            class="nav-item nav-item--split"
-            :class="{
-              'nav-item--active': activeKey === 'services',
-              'nav-item--child-active':
-                activeKey === 'service-groups' || activeKey === 'services-chart',
-            }"
-          >
-            <button
-              type="button"
-              class="nav-item__main"
-              @click="go('/services')"
-            >
-              <n-icon size="20"><CubeOutline /></n-icon>
-              <span>Сервисы</span>
-            </button>
-            <button
-              type="button"
-              class="nav-item__expand"
-              :aria-expanded="servicesExpanded"
-              aria-label="Показать подразделы сервисов"
-              @click.stop="toggleServicesExpanded"
-            >
-              <n-icon
-                size="18"
-                class="nav-item__chevron"
-                :class="{ 'nav-item__chevron--open': servicesExpanded }"
-              >
-                <ChevronDownOutline />
-              </n-icon>
-            </button>
-          </div>
-
-          <div v-show="servicesExpanded" class="nav-item-children">
-            <button
-              type="button"
-              class="nav-item nav-item--child"
-              :class="{ 'nav-item--active': activeKey === 'service-groups' }"
-              @click="go('/services/groups')"
-            >
-              <n-icon size="20"><FolderOutline /></n-icon>
-              <span>Группы</span>
-            </button>
-            <button
-              type="button"
-              class="nav-item nav-item--child"
-              :class="{ 'nav-item--active': activeKey === 'services-chart' }"
-              @click="go('/services/chart')"
-            >
-              <n-icon size="20"><StatsChartOutline /></n-icon>
-              <span>График</span>
-            </button>
-          </div>
-        </div>
+        <button
+          type="button"
+          class="nav-item"
+          :class="{ 'nav-item--active': activeKey === 'services' }"
+          @click="go('/services')"
+        >
+          <n-icon size="20"><CubeOutline /></n-icon>
+          <span>Сервисы</span>
+        </button>
 
         <button
           type="button"
@@ -175,6 +111,11 @@ function toggleServicesExpanded() {
         >
           <n-icon size="20"><SettingsOutline /></n-icon>
           <span>Настройки</span>
+        </button>
+
+        <button v-if="showLogin" type="button" class="nav-item nav-item--footer" @click="onLogin">
+          <n-icon size="20"><LogInOutline /></n-icon>
+          <span>Войти</span>
         </button>
       </nav>
     </n-drawer-content>
@@ -242,79 +183,5 @@ function toggleServicesExpanded() {
 .nav-item--active {
   color: var(--n-primary-color);
   background: color-mix(in srgb, var(--n-primary-color) 12%, transparent);
-}
-
-.nav-item--split {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  padding: 0;
-  min-height: 44px;
-}
-
-.nav-item--split.nav-item--child-active {
-  color: var(--n-primary-color);
-}
-
-.nav-item__main {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 4px 0 12px;
-  border: 0;
-  border-radius: var(--radius) 0 0 var(--radius);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.nav-item__expand {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  min-height: 44px;
-  border: 0;
-  border-radius: 0 var(--radius) var(--radius) 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.nav-item__main:hover,
-.nav-item__expand:hover {
-  background: var(--n-color-hover, color-mix(in srgb, var(--n-primary-color) 8%, transparent));
-}
-
-.nav-item--active .nav-item__main,
-.nav-item--active .nav-item__expand {
-  background: color-mix(in srgb, var(--n-primary-color) 12%, transparent);
-}
-
-.nav-item__chevron {
-  transition: transform 0.2s ease;
-}
-
-.nav-item__chevron--open {
-  transform: rotate(180deg);
-}
-
-.nav-item-children {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-left: 12px;
-}
-
-.nav-item--child {
-  padding-left: 28px;
 }
 </style>
