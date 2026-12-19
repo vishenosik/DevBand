@@ -2,13 +2,30 @@
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { onClickOutside, useEventListener } from '@vueuse/core'
-import { useThemeVars } from 'naive-ui'
-import { ChevronDownOutline, ChevronForwardOutline, CreateOutline, FunnelOutline, RefreshOutline } from '@vicons/ionicons5'
+import { dateRuRU, ruRU, useThemeVars } from 'naive-ui'
+import {
+  ChevronDownOutline,
+  ChevronForwardOutline,
+  CreateOutline,
+  FolderOutline,
+  FunnelOutline,
+  RefreshOutline,
+  TrashOutline,
+} from '@vicons/ionicons5'
 import { AppToolbarButton } from '@app-toolbar'
 import PageLayout from '../components/base/PageLayout.vue'
+import GroupFormModal from '../components/services/GroupFormModal.vue'
+import ServicesAvailabilityChart from '../components/services/ServicesAvailabilityChart.vue'
 import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePwaMode } from '../composables/usePwaMode'
-import type { ServiceListItem, ServiceStatus } from '../types/services'
+import {
+  RANGE_SHORTCUTS,
+  defaultRange,
+  isDateDisabled,
+  useAvailabilityChartSettings,
+  type DateRange,
+} from '../composables/useAvailabilityChartSettings'
+import type { ServiceGroup, ServiceListItem, ServiceStatus } from '../types/services'
 import { isServiceAlertsMuted } from '../types/services'
 import type { useGroups } from '../composables/useGroups'
 import type { useServices } from '../composables/useServices'
@@ -19,8 +36,16 @@ const UNGROUPED_SCOPE = 'ungrouped'
 
 const route = useRoute()
 const router = useRouter()
-const { services, loading } = inject<ReturnType<typeof useServices>>('services')!
-const { groups } = inject<ReturnType<typeof useGroups>>('groups')!
+const { services, loading, refresh: refreshServices } =
+  inject<ReturnType<typeof useServices>>('services')!
+const { groups, error: groupsError, deleteGroup } = inject<ReturnType<typeof useGroups>>('groups')!
+
+const showGroupModal = ref(false)
+const editingGroup = ref<ServiceGroup | null>(null)
+const showDeleteGroupModal = ref(false)
+const deletingGroup = ref<ServiceGroup | null>(null)
+const deletingGroupId = ref<string | null>(null)
+const groupActionError = ref<string | null>(null)
 const { isPwa } = usePwaMode()
 const { isMobile } = useMobileLayout()
 const themeVars = useThemeVars()
@@ -37,6 +62,8 @@ const searchQuery = ref('')
 const sortMode = ref<SortMode>('name')
 const standFilter = ref<string>(ALL_STANDS)
 const filtersOpen = ref(false)
+const { mode: chartMode, range: chartRange, setMode: setChartMode, setRange: setChartRange } =
+  useAvailabilityChartSettings()
 const expandedKeys = ref<string[]>([])
 const initializedKeys = new Set<string>()
 
@@ -226,6 +253,25 @@ const groupedSections = computed<ServiceGroupSection[]>(() => {
     })
   }
 
+  if (
+    standFilter.value === ALL_STANDS &&
+    !searchQuery.value.trim()
+  ) {
+    const listedKeys = new Set(sections.map((section) => section.key))
+    for (const group of [...groups.value].sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+      if (listedKeys.has(group.id)) continue
+      sections.push({
+        key: group.id,
+        name: group.name,
+        description: groupDescription(group.description),
+        services: [],
+        healthyCount: 0,
+        degradedCount: 0,
+        downCount: 0,
+      })
+    }
+  }
+
   if (ungrouped.length) {
     sections.push({
       key: UNGROUPED_SCOPE,
@@ -341,6 +387,76 @@ function openCreatePage() {
 const showMutatingActions = computed(() => !isPwa.value && !isMobile.value)
 const showGroupToolbar = computed(() => groupedSections.value.length > 0)
 
+function groupForSection(sectionKey: string): ServiceGroup | null {
+  if (sectionKey === UNGROUPED_SCOPE) return null
+  return groups.value.find((group) => group.id === sectionKey) ?? null
+}
+
+function openGroupCreate() {
+  editingGroup.value = null
+  groupActionError.value = null
+  showGroupModal.value = true
+}
+
+function openGroupEdit(group: ServiceGroup, event: Event) {
+  event.stopPropagation()
+  editingGroup.value = group
+  groupActionError.value = null
+  showGroupModal.value = true
+}
+
+function onGroupModalShowUpdate(value: boolean) {
+  showGroupModal.value = value
+  if (!value) editingGroup.value = null
+}
+
+function openGroupDelete(group: ServiceGroup, event: Event) {
+  event.stopPropagation()
+  deletingGroup.value = group
+  groupActionError.value = null
+  showDeleteGroupModal.value = true
+}
+
+function onDeleteGroupModalShowUpdate(value: boolean) {
+  if (deletingGroupId.value) {
+    showDeleteGroupModal.value = true
+    return
+  }
+  showDeleteGroupModal.value = value
+  if (!value) deletingGroup.value = null
+}
+
+function closeGroupDelete() {
+  onDeleteGroupModalShowUpdate(false)
+}
+
+async function onGroupSaved() {
+  groupActionError.value = null
+  await refreshServices()
+}
+
+async function onConfirmGroupDelete() {
+  const group = deletingGroup.value
+  if (!group || deletingGroupId.value) return
+
+  deletingGroupId.value = group.id
+  groupActionError.value = null
+
+  try {
+    await deleteGroup(group.id)
+    showDeleteGroupModal.value = false
+    deletingGroup.value = null
+    if (standFilter.value === group.id) {
+      onStandFilter(ALL_STANDS)
+    }
+    await refreshServices()
+  } catch (e) {
+    groupActionError.value = e instanceof Error ? e.message : 'Ошибка удаления группы'
+  } finally {
+    deletingGroupId.value = null
+  }
+}
+
 const activeFilterCount = computed(() => {
   let count = 0
   if (searchQuery.value.trim()) count += 1
@@ -348,6 +464,10 @@ const activeFilterCount = computed(() => {
   if (sortMode.value !== 'name') count += 1
   return count
 })
+
+const filterCountLabel = computed(() =>
+  activeFilterCount.value > 9 ? '9+' : String(activeFilterCount.value),
+)
 
 const filtersAnchorRef = ref<HTMLElement | null>(null)
 const filtersPanelRef = ref<HTMLElement | null>(null)
@@ -392,6 +512,10 @@ function resetFilters() {
   onStandFilter(ALL_STANDS)
 }
 
+function onChartRangeUpdate(value: DateRange | null) {
+  setChartRange(value ?? defaultRange())
+}
+
 function closeFilters() {
   filtersOpen.value = false
 }
@@ -413,7 +537,12 @@ onClickOutside(
     closeFilters()
   },
   {
-    ignore: () => [filtersAnchorRef.value, '.n-base-select-menu'],
+    ignore: () => [
+      filtersAnchorRef.value,
+      '.n-base-select-menu',
+      '.n-date-panel',
+      '.n-time-picker-panel',
+    ],
   },
 )
 
@@ -423,7 +552,10 @@ useEventListener(
   (event) => {
     if (!filtersOpen.value) return
     const target = event.target
-    if (target instanceof Element && target.closest('.service-filters, .n-base-select-menu')) {
+    if (
+      target instanceof Element &&
+      target.closest('.service-filters, .n-base-select-menu, .n-date-panel, .n-time-picker-panel')
+    ) {
       return
     }
     closeFilters()
@@ -460,21 +592,40 @@ useEventListener(window, 'resize', () => {
         </template>
       </AppToolbarButton>
       <div ref="filtersAnchorRef" class="service-filters-anchor">
-        <n-badge :value="activeFilterCount" :max="9" :show="activeFilterCount > 0">
-          <AppToolbarButton
-            :type="filtersOpen ? 'primary' : 'default'"
-            :aria-expanded="filtersOpen"
-            aria-controls="service-filters"
-            aria-label="Фильтры"
-            title="Фильтры"
-            @click="toggleFilters"
-          >
-            <template #icon>
-              <n-icon><FunnelOutline /></n-icon>
-            </template>
-          </AppToolbarButton>
-        </n-badge>
+        <AppToolbarButton
+          :type="filtersOpen ? 'primary' : 'default'"
+          :aria-expanded="filtersOpen"
+          aria-controls="service-filters"
+          :aria-label="activeFilterCount > 0 ? `Фильтры (${activeFilterCount})` : 'Фильтры'"
+          title="Фильтры"
+          @click="toggleFilters"
+        >
+          <template #icon>
+            <span class="service-filters-icon">
+              <Transition name="service-filters-icon">
+                <span
+                  v-if="activeFilterCount > 0"
+                  :key="`count-${filterCountLabel}`"
+                  class="service-filters-count"
+                >
+                  {{ filterCountLabel }}
+                </span>
+                <n-icon v-else key="funnel"><FunnelOutline /></n-icon>
+              </Transition>
+            </span>
+          </template>
+        </AppToolbarButton>
       </div>
+      <AppToolbarButton
+        v-if="showMutatingActions"
+        aria-label="Новая группа"
+        title="Новая группа"
+        @click="openGroupCreate"
+      >
+        <template #icon>
+          <n-icon><FolderOutline /></n-icon>
+        </template>
+      </AppToolbarButton>
       <AppToolbarButton
         v-if="showMutatingActions"
         aria-label="Новый сервис"
@@ -517,6 +668,33 @@ useEventListener(window, 'resize', () => {
             class="service-filters__sort"
           />
         </div>
+        <n-config-provider
+          v-if="hasServices"
+          :locale="ruRU"
+          :date-locale="dateRuRU"
+          class="service-filters__range"
+        >
+          <n-date-picker
+            :value="chartRange"
+            type="datetimerange"
+            format="dd.MM.yyyy HH:mm"
+            input-readonly
+            :clearable="false"
+            :shortcuts="RANGE_SHORTCUTS"
+            :is-date-disabled="isDateDisabled"
+            class="service-filters__range-picker"
+            @update:value="onChartRangeUpdate"
+          />
+        </n-config-provider>
+        <n-radio-group
+          v-if="hasServices"
+          :value="chartMode"
+          class="service-filters__mode"
+          @update:value="setChartMode"
+        >
+          <n-radio-button value="uptime">Доступность, %</n-radio-button>
+          <n-radio-button value="latency">Задержка, мс</n-radio-button>
+        </n-radio-group>
         <div class="service-filters__footer">
           <n-button :disabled="activeFilterCount === 0" @click="resetFilters">
             <template #icon>
@@ -533,6 +711,20 @@ useEventListener(window, 'resize', () => {
     </n-spin>
 
     <template v-else>
+      <ServicesAvailabilityChart
+        v-if="hasServices"
+        :services="filteredServices"
+        class="services-page-chart"
+      />
+
+      <n-alert
+        v-if="groupActionError || groupsError"
+        type="error"
+        style="margin-bottom: 16px"
+      >
+        {{ groupActionError ?? groupsError }}
+      </n-alert>
+
       <div v-if="groupedSections.length" class="service-groups">
         <section
           v-for="section in groupedSections"
@@ -570,6 +762,38 @@ useEventListener(window, 'resize', () => {
                 Ошибка: {{ section.downCount }}
               </n-tag>
             </span>
+            <n-space
+              v-if="showMutatingActions && groupForSection(section.key)"
+              :size="8"
+              class="service-group__actions"
+              @click.stop
+            >
+              <n-button
+                circle
+                size="small"
+                :aria-label="`Изменить группу ${section.name}`"
+                title="Изменить"
+                @click="openGroupEdit(groupForSection(section.key)!, $event)"
+              >
+                <template #icon>
+                  <n-icon><CreateOutline /></n-icon>
+                </template>
+              </n-button>
+              <n-button
+                circle
+                size="small"
+                type="error"
+                ghost
+                :loading="deletingGroupId === section.key"
+                :aria-label="`Удалить группу ${section.name}`"
+                title="Удалить"
+                @click="openGroupDelete(groupForSection(section.key)!, $event)"
+              >
+                <template #icon>
+                  <n-icon><TrashOutline /></n-icon>
+                </template>
+              </n-button>
+            </n-space>
           </button>
 
           <div
@@ -614,12 +838,91 @@ useEventListener(window, 'resize', () => {
       <n-empty v-else-if="hasServices" description="Ничего не найдено по заданным фильтрам." />
       <n-empty v-else description="Нет настроенных сервисов." />
     </template>
+
+    <GroupFormModal
+      :show="showGroupModal"
+      :group="editingGroup"
+      @update:show="onGroupModalShowUpdate"
+      @created="onGroupSaved"
+      @updated="onGroupSaved"
+    />
+
+    <n-modal
+      :show="showDeleteGroupModal"
+      preset="card"
+      title="Удаление группы"
+      :bordered="false"
+      :mask-closable="!deletingGroupId"
+      :closable="!deletingGroupId"
+      to="body"
+      style="width: 480px; max-width: calc(100vw - 32px)"
+      @update:show="onDeleteGroupModalShowUpdate"
+    >
+      <n-text>
+        Удалить группу «{{ deletingGroup?.name }}»? Сервисы из неё останутся без группы.
+      </n-text>
+      <n-alert v-if="groupActionError" type="error" style="margin-top: 12px">
+        {{ groupActionError }}
+      </n-alert>
+      <template #footer>
+        <n-space justify="end">
+          <n-button :disabled="!!deletingGroupId" @click="closeGroupDelete">Отмена</n-button>
+          <n-button type="error" :loading="!!deletingGroupId" @click="onConfirmGroupDelete">
+            Удалить
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
   </PageLayout>
 </template>
 
 <style scoped>
+
+* :deep(.n-tag) {
+  height: 28px;
+  border-radius: 14px;
+  padding: 0 10px;
+}
+
 .service-filters-anchor {
   display: flex;
+}
+
+.service-filters-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+.service-filters-icon :deep(.n-icon),
+.service-filters-count {
+  grid-area: 1 / 1;
+}
+
+.service-filters-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--n-text-color);
+}
+
+.service-filters-icon-enter-active,
+.service-filters-icon-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.service-filters-icon-enter-from,
+.service-filters-icon-leave-to {
+  opacity: 0;
+  transform: scale(0.72);
 }
 
 .service-filters {
@@ -636,7 +939,10 @@ useEventListener(window, 'resize', () => {
 
 .service-filters__search,
 .service-filters__stand,
-.service-filters__sort {
+.service-filters__sort,
+.service-filters__range,
+.service-filters__range-picker,
+.service-filters__mode {
   width: 100%;
   min-width: 0;
 }
@@ -651,9 +957,25 @@ useEventListener(window, 'resize', () => {
   flex: 1 1 50%;
 }
 
+.service-filters__range-picker :deep(.n-input__input-el) {
+  cursor: pointer;
+  caret-color: transparent;
+}
+
+.service-filters__mode {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
 .service-filters__footer {
   display: flex;
   justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .service-filters__mode :deep(.n-radio-button) {
+    flex: 1;
+  }
 }
 
 .groups-expand-icon {
@@ -662,6 +984,11 @@ useEventListener(window, 'resize', () => {
 
 .groups-expand-icon--up {
   transform: rotate(180deg);
+}
+
+.services-page-chart {
+  margin-bottom: 24px;
+  border-radius: var(--radius);
 }
 
 .service-groups {
@@ -731,6 +1058,10 @@ useEventListener(window, 'resize', () => {
   flex-wrap: nowrap;
   gap: 8px;
   margin-left: auto;
+}
+
+.service-group__actions {
+  flex: 0 0 auto;
 }
 
 .service-group__collapse {
@@ -828,5 +1159,25 @@ useEventListener(window, 'resize', () => {
     font-size: 0.95rem;
     line-height: 1.45;
   }
+}
+</style>
+
+<style>
+.n-date-panel--datetimerange .n-date-panel__vertical-divider,
+.n-date-panel--datetimerange .n-date-panel-calendar--end {
+  display: none;
+}
+
+.n-date-panel--datetimerange .n-date-panel-header {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+
+.n-date-panel--datetimerange .n-date-panel-header > * {
+  margin-right: 0 !important;
+  width: auto !important;
+  min-width: 0;
+  flex: none !important;
 }
 </style>
