@@ -31,7 +31,7 @@ const router = createRouter({
     { path: '/wiki/sections/:sectionId', name: 'wiki-section', component: WikiView },
     { path: '/wiki/documents/:documentId', name: 'wiki-document', component: WikiView },
     { path: '/duty', name: 'duty', component: DutyView },
-    { path: '/settings', name: 'settings', component: SettingsView },
+    { path: '/settings/:section?', name: 'settings', component: SettingsView },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
