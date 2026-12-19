@@ -1,0 +1,76 @@
+import { defineComponent } from 'vue'
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fetchMe } from '../api/me'
+import { PERMISSION_ALL, PERMISSION_SERVICES_VIEW, usePermissions } from './usePermissions'
+
+vi.mock('../api/me', () => ({
+  fetchMe: vi.fn(),
+}))
+
+vi.mock('../auth/keycloak', () => ({
+  onAccessTokenRefresh: vi.fn(() => () => {}),
+}))
+
+async function withPermissions(run: (state: ReturnType<typeof usePermissions>) => Promise<void>) {
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        return usePermissions()
+      },
+      template: '<div />',
+    }),
+  )
+  const state = wrapper.vm as unknown as ReturnType<typeof usePermissions> & {
+    canViewServices: boolean
+    canEditWiki: boolean
+    permissions: string[]
+    error: string | null
+    loaded: boolean
+  }
+  await run(state)
+  wrapper.unmount()
+}
+
+describe('usePermissions', () => {
+  beforeEach(() => {
+    vi.mocked(fetchMe).mockReset()
+  })
+
+  it('grants every permission when "all" is present', async () => {
+    vi.mocked(fetchMe).mockResolvedValue({
+      subject: 'user-1',
+      roles: ['admin'],
+      permissions: [PERMISSION_ALL],
+    })
+    await withPermissions(async (state) => {
+      await state.refresh()
+      expect(state.canViewServices).toBe(true)
+      expect(state.canEditWiki).toBe(true)
+      expect(state.has(PERMISSION_SERVICES_VIEW)).toBe(true)
+    })
+  })
+
+  it('respects individual permission grants', async () => {
+    vi.mocked(fetchMe).mockResolvedValue({
+      subject: 'user-2',
+      roles: ['viewer'],
+      permissions: [PERMISSION_SERVICES_VIEW],
+    })
+    await withPermissions(async (state) => {
+      await state.refresh()
+      expect(state.canViewServices).toBe(true)
+      expect(state.canEditWiki).toBe(false)
+    })
+  })
+
+  it('clears state and sets error on fetch failure', async () => {
+    vi.mocked(fetchMe).mockRejectedValue(new Error('network down'))
+    await withPermissions(async (state) => {
+      await state.refresh()
+      expect(state.permissions).toEqual([])
+      expect(state.error).toBe('network down')
+      expect(state.loaded).toBe(true)
+    })
+  })
+})
