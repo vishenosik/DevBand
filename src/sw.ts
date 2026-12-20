@@ -14,6 +14,10 @@ type PushPayload = {
   body?: string
   service_id?: string
   url?: string
+  data?: {
+    url?: string
+    service_id?: string
+  }
 }
 
 self.addEventListener('push', (event) => {
@@ -24,13 +28,19 @@ self.addEventListener('push', (event) => {
     payload = { body: event.data?.text() }
   }
 
+  const serviceId = payload.service_id ?? payload.data?.service_id
+  const targetUrl =
+    payload.url ??
+    payload.data?.url ??
+    (serviceId ? `/services/${serviceId}` : '/services')
+
   const title = payload.title ?? 'DevBand'
   const options: NotificationOptions = {
     body: payload.body ?? 'Статус сервиса изменился',
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
     data: {
-      url: payload.url ?? (payload.service_id ? `/services/${payload.service_id}` : '/services'),
+      url: targetUrl,
     },
   }
 
