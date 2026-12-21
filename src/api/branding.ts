@@ -47,7 +47,7 @@ async function fetchBrandingJSON(url: string, init?: RequestInit): Promise<Brand
 
 export async function updateBrandingName(serviceName: string): Promise<Branding> {
   return fetchBrandingJSON('/api/branding', {
-    method: 'PUT',
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ service_name: serviceName }),
   })
