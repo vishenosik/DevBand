@@ -10,6 +10,7 @@ import {
   ArrowUndoOutline,
   AttachOutline,
   CheckboxOutline,
+  ChevronDownOutline,
   CodeSlashOutline,
   ColorFillOutline,
   CloudUploadOutline,
@@ -163,6 +164,10 @@ function inTable() {
   return isActive('table')
 }
 
+function inSpoiler() {
+  return isActive('details')
+}
+
 function canTable(
   command:
     | 'addRowBefore'
@@ -268,6 +273,12 @@ const formattingOptions = computed<DropdownOption[]>(() => [
   item('paragraph', 'Текст', TextOutline, isActive('paragraph') && !isActive('heading')),
   item('codeBlock', 'Код', CodeSlashOutline, isActive('codeBlock'), SHORTCUTS.codeBlock),
   item('hr', 'Разделитель', RemoveOutline, false),
+  item(
+    'spoiler',
+    inSpoiler() ? 'Убрать спойлер' : 'Спойлер',
+    ChevronDownOutline,
+    inSpoiler(),
+  ),
 ])
 
 const marksOptions = computed<DropdownOption[]>(() => [
@@ -373,7 +384,8 @@ const groups = computed(() => [
       isActive('heading', { level: 1 })
       || isActive('heading', { level: 2 })
       || isActive('heading', { level: 3 })
-      || isActive('codeBlock'),
+      || isActive('codeBlock')
+      || inSpoiler(),
     options: formattingOptions.value,
   },
   {
@@ -431,6 +443,10 @@ function onSelect(key: string | number) {
       break
     case 'hr':
       chain()?.setHorizontalRule().run()
+      break
+    case 'spoiler':
+      if (inSpoiler()) chain()?.unsetDetails().run()
+      else chain()?.setDetails().run()
       break
     case 'bold':
       chain()?.toggleBold().run()
