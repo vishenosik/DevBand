@@ -2,7 +2,12 @@ import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchMe } from '../api/me'
-import { PERMISSION_ALL, PERMISSION_SERVICES_VIEW, usePermissions } from './usePermissions'
+import {
+  PERMISSION_ALL,
+  PERMISSION_BRANDING_SETTINGS,
+  PERMISSION_SERVICES_VIEW,
+  usePermissions,
+} from './usePermissions'
 
 vi.mock('../api/me', () => ({
   fetchMe: vi.fn(),
@@ -48,6 +53,7 @@ describe('usePermissions', () => {
       expect(state.canViewServices).toBe(true)
       expect(state.canEditWiki).toBe(true)
       expect(state.has(PERMISSION_SERVICES_VIEW)).toBe(true)
+      expect(state.has(PERMISSION_BRANDING_SETTINGS)).toBe(true)
     })
   })
 
@@ -61,6 +67,7 @@ describe('usePermissions', () => {
       await state.refresh()
       expect(state.canViewServices).toBe(true)
       expect(state.canEditWiki).toBe(false)
+      expect(state.has(PERMISSION_BRANDING_SETTINGS)).toBe(false)
     })
   })
 
