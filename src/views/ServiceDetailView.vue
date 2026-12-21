@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { CreateOutline, TrashOutline } from '@vicons/ionicons5'
+import { fallbackError } from '../i18n'
 import { AppToolbarButton } from '@app-toolbar'
 import PageLayout from '../components/base/PageLayout.vue'
 import { deleteService, fetchLatestCheckResults, formatPayloadErrors, updateService } from '../api/services'
@@ -12,6 +14,7 @@ import type { useGroups } from '../composables/useGroups'
 import type { useServices } from '../composables/useServices'
 import { formatDate } from '../utils/formatDate'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { services, details, loadService, loadingDetail, refresh } =
@@ -57,7 +60,7 @@ watch(
     try {
       await loadService(id)
     } catch (e) {
-      loadError.value = e instanceof Error ? e.message : 'Ошибка загрузки сервиса'
+      loadError.value = fallbackError(e, 'services.detail.loadError')
     }
   },
   { immediate: true },
@@ -86,7 +89,7 @@ async function loadCheckResults(id: string) {
   } catch (e) {
     if (seq !== loadChecksSeq) return
     checkResults.value = []
-    checksError.value = e instanceof Error ? e.message : 'Ошибка загрузки результатов проверки'
+    checksError.value = fallbackError(e, 'services.detail.checksError')
   }
 }
 
@@ -103,10 +106,10 @@ function statusTagType(status: ServiceStatus): 'success' | 'error' | 'warning' |
 }
 
 function statusLabel(status: ServiceStatus) {
-  if (status === 'HEALTHY') return 'Активен'
-  if (status === 'DOWN') return 'Недоступен'
-  if (status === 'DEGRADED') return 'Деградация'
-  return 'Неизвестно'
+  if (status === 'HEALTHY') return t('status.healthy')
+  if (status === 'DOWN') return t('status.down')
+  if (status === 'DEGRADED') return t('status.degraded')
+  return t('status.unknown')
 }
 
 function checkStatusTagType(status: CheckStatus): 'error' | 'warning' | 'default' {
@@ -116,13 +119,13 @@ function checkStatusTagType(status: CheckStatus): 'error' | 'warning' | 'default
 }
 
 function checkStatusLabel(status: CheckStatus) {
-  if (status === 'TIMEOUT') return 'Таймаут'
-  if (status === 'ERROR') return 'Ошибка'
+  if (status === 'TIMEOUT') return t('status.timeout')
+  if (status === 'ERROR') return t('status.error')
   return status
 }
 
 function enabledLabel(enabled: boolean) {
-  return enabled ? 'Включён' : 'Отключён'
+  return enabled ? t('common.enabled') : t('common.disabled')
 }
 
 const sortedHosts = computed(() => {
@@ -176,13 +179,13 @@ async function onConfirmDelete() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.success) {
-      throw new Error('Не удалось удалить сервис')
+      throw new Error(t('services.detail.notDeleted'))
     }
     showDeleteModal.value = false
     await refresh()
     await router.push('/services')
   } catch (e) {
-    deleteError.value = e instanceof Error ? e.message : 'Ошибка удаления'
+    deleteError.value = fallbackError(e, 'services.detail.deleteError')
   } finally {
     deleting.value = false
   }
@@ -205,7 +208,7 @@ async function onMuteToggle(value: boolean) {
     }
     await loadService(service.value.id)
   } catch (e) {
-    muteError.value = e instanceof Error ? e.message : 'Ошибка изменения уведомлений'
+    muteError.value = fallbackError(e, 'services.detail.muteError')
   } finally {
     muteLoading.value = false
   }
@@ -217,16 +220,16 @@ async function onMuteToggle(value: boolean) {
     <template #header>
       <n-space align="center" class="service-detail-header__title">
         <n-h1 class="service-detail-header__name">
-          {{ service?.name ?? listItem?.name ?? 'Сервис' }}
+          {{ service?.name ?? listItem?.name ?? $t('services.detail.title') }}
         </n-h1>
-        <n-tag v-if="alertsMuted" type="warning" size="small">уведомления выключены</n-tag>
+        <n-tag v-if="alertsMuted" type="warning" size="small">{{ $t('status.muted') }}</n-tag>
       </n-space>
     </template>
 
     <template v-if="service && !isPwa" #actions>
       <AppToolbarButton
-        aria-label="Редактировать"
-        title="Редактировать"
+        :aria-label="$t('common.edit')"
+        :title="$t('common.edit')"
         @click="openEditPage"
       >
         <template #icon>
@@ -236,8 +239,8 @@ async function onMuteToggle(value: boolean) {
       <AppToolbarButton
         type="error"
         :loading="deleting"
-        aria-label="Удалить"
-        title="Удалить"
+        :aria-label="$t('common.delete')"
+        :title="$t('common.delete')"
         @click="openDelete"
       >
         <template #icon>
@@ -251,30 +254,30 @@ async function onMuteToggle(value: boolean) {
     </n-alert>
 
     <n-spin v-if="loadingDetail && !service" style="width: 100%; padding: 48px 0">
-      <template #description>Загрузка сервиса…</template>
+      <template #description>{{ $t('services.detail.loading') }}</template>
     </n-spin>
 
     <template v-else-if="service">
-      <n-card title="Статус">
+      <n-card :title="$t('services.detail.status')">
         <n-descriptions :column="1" label-placement="left" bordered>
-          <n-descriptions-item label="Состояние">
+          <n-descriptions-item :label="$t('services.detail.state')">
             <n-tag :type="service.enabled ? statusTagType(serviceStatus(service)) : 'default'" size="small">
-              {{ service.enabled ? statusLabel(serviceStatus(service)) : 'Отключён' }}
+              {{ service.enabled ? statusLabel(serviceStatus(service)) : $t('status.off') }}
             </n-tag>
           </n-descriptions-item>
-          <n-descriptions-item label="Последняя проверка">
+          <n-descriptions-item :label="$t('services.detail.lastCheck')">
             {{ formatDate(service.state?.last_check_at) }}
           </n-descriptions-item>
-          <n-descriptions-item label="Последний успех">
+          <n-descriptions-item :label="$t('services.detail.lastSuccess')">
             {{ formatDate(service.state?.last_success_at) }}
           </n-descriptions-item>
-          <n-descriptions-item label="Время последней ошибки">
+          <n-descriptions-item :label="$t('services.detail.lastErrorTime')">
             {{ formatDate(service.state?.last_failure_at) }}
           </n-descriptions-item>
-          <n-descriptions-item v-if="service.state?.consecutive_failures" label="Ошибок подряд">
+          <n-descriptions-item v-if="service.state?.consecutive_failures" :label="$t('services.detail.consecutiveFailures')">
             {{ service.state.consecutive_failures }}
           </n-descriptions-item>
-          <n-descriptions-item v-if="activeUrl(service)" label="Активный URL">
+          <n-descriptions-item v-if="activeUrl(service)" :label="$t('services.detail.activeUrl')">
             <n-text class="mono">{{ activeUrl(service) }}</n-text>
           </n-descriptions-item>
         </n-descriptions>
@@ -284,13 +287,13 @@ async function onMuteToggle(value: boolean) {
         {{ checksError }}
       </n-alert>
 
-      <n-card v-if="failedChecks.length" title="Ошибки проверки" style="margin-top: 16px">
+      <n-card v-if="failedChecks.length" :title="$t('services.detail.checkErrors')" style="margin-top: 16px">
         <n-table :bordered="true" :single-line="false" class="entity-table checks-table">
           <thead>
             <tr>
               <th>URL</th>
-              <th class="entity-table__status">Состояние</th>
-              <th class="checks-table__error">Ошибка</th>
+              <th class="entity-table__status">{{ $t('services.detail.state') }}</th>
+              <th class="checks-table__error">{{ $t('services.detail.error') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -311,12 +314,12 @@ async function onMuteToggle(value: boolean) {
         </n-table>
       </n-card>
 
-      <n-card title="Настройки мониторинга" style="margin-top: 16px">
+      <n-card :title="$t('services.monitoring')" style="margin-top: 16px">
         <n-descriptions :column="1" label-placement="left" bordered>
-          <n-descriptions-item label="Описание">
-            {{ service.description || '—' }}
+          <n-descriptions-item :label="$t('common.description')">
+            {{ service.description || $t('common.dash') }}
           </n-descriptions-item>
-          <n-descriptions-item v-if="serviceGroup" label="Группа">
+          <n-descriptions-item v-if="serviceGroup" :label="$t('services.detail.group')">
             <n-button
               text
               type="primary"
@@ -325,22 +328,22 @@ async function onMuteToggle(value: boolean) {
               {{ serviceGroup.name }}
             </n-button>
           </n-descriptions-item>
-          <n-descriptions-item label="Мониторинг">
-            {{ service.enabled ? 'Включён' : 'Отключён' }}
+          <n-descriptions-item :label="$t('services.detail.monitoring')">
+            {{ service.enabled ? $t('common.enabled') : $t('common.disabled') }}
           </n-descriptions-item>
-          <n-descriptions-item label="Интервал опроса">
-            {{ service.poll_interval_sec }} с
+          <n-descriptions-item :label="$t('services.pollInterval')">
+            {{ $t('services.pollIntervalValue', { value: service.poll_interval_sec }) }}
           </n-descriptions-item>
-          <n-descriptions-item label="Таймаут ping">
-            {{ service.ping_timeout_ms }} мс
+          <n-descriptions-item :label="$t('services.pingTimeout')">
+            {{ $t('services.pingTimeoutValue', { value: service.ping_timeout_ms }) }}
           </n-descriptions-item>
         </n-descriptions>
       </n-card>
 
-      <n-card title="Уведомления" style="margin-top: 16px">
+      <n-card :title="$t('services.notifications')" style="margin-top: 16px">
         <n-space vertical :size="12">
           <n-space align="center" justify="space-between">
-            <n-text>Отключить уведомления</n-text>
+            <n-text>{{ $t('services.mute') }}</n-text>
             <n-switch
               :value="service.alerts_muted"
               :loading="muteLoading"
@@ -348,23 +351,23 @@ async function onMuteToggle(value: boolean) {
             />
           </n-space>
           <n-descriptions :column="1" label-placement="left" bordered>
-            <n-descriptions-item label="Mute до">
+            <n-descriptions-item :label="$t('services.muteUntil')">
               {{ formatDate(service.alerts_muted_until) }}
             </n-descriptions-item>
-            <n-descriptions-item label="Порог ошибок подряд">
+            <n-descriptions-item :label="$t('services.failureThreshold')">
               {{ service.alert_after_failures ?? 1 }}
             </n-descriptions-item>
           </n-descriptions>
         </n-space>
       </n-card>
 
-      <n-card title="Хосты" style="margin-top: 16px">
-        <n-empty v-if="!sortedHosts.length" description="Хосты не настроены" />
+      <n-card :title="$t('services.hosts')" style="margin-top: 16px">
+        <n-empty v-if="!sortedHosts.length" :description="$t('services.detail.hostsEmpty')" />
         <n-table v-else :bordered="true" :single-line="false" class="entity-table">
           <thead>
             <tr>
-              <th>Адрес</th>
-              <th class="entity-table__status">Состояние</th>
+              <th>{{ $t('services.detail.address') }}</th>
+              <th class="entity-table__status">{{ $t('services.detail.state') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -382,15 +385,15 @@ async function onMuteToggle(value: boolean) {
         </n-table>
       </n-card>
 
-      <n-card title="Эндпоинты" style="margin-top: 16px">
-        <n-empty v-if="!service.endpoints.length" description="Эндпоинты не настроены" />
+      <n-card :title="$t('services.endpoints')" style="margin-top: 16px">
+        <n-empty v-if="!service.endpoints.length" :description="$t('services.detail.endpointsEmpty')" />
         <n-table v-else :bordered="true" :single-line="false" class="entity-table">
           <thead>
             <tr>
-              <th class="entity-table__name">Имя</th>
-              <th>Путь</th>
-              <th class="entity-table__code">Коды ответов</th>
-              <th class="entity-table__status">Состояние</th>
+              <th class="entity-table__name">{{ $t('services.detail.name') }}</th>
+              <th>{{ $t('services.detail.path') }}</th>
+              <th class="entity-table__code">{{ $t('services.detail.responseCodes') }}</th>
+              <th class="entity-table__status">{{ $t('services.detail.state') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -415,16 +418,16 @@ async function onMuteToggle(value: boolean) {
       </n-card>
     </template>
 
-    <n-empty v-else-if="!loadingDetail" description="Сервис не найден.">
+    <n-empty v-else-if="!loadingDetail" :description="$t('services.detail.notFound')">
       <template #extra>
-        <n-button @click="router.push('/services')">К списку сервисов</n-button>
+        <n-button @click="router.push('/services')">{{ $t('services.detail.backToList') }}</n-button>
       </template>
     </n-empty>
 
     <n-modal
       :show="showDeleteModal"
       preset="card"
-      title="Удаление сервиса"
+      :title="$t('services.detail.deleteTitle')"
       :bordered="false"
       :mask-closable="!deleting"
       :closable="!deleting"
@@ -433,16 +436,16 @@ async function onMuteToggle(value: boolean) {
       @update:show="onDeleteModalShowUpdate"
     >
       <n-text>
-        Удалить сервис «{{ service?.name }}»?
+        {{ $t('services.detail.deleteConfirm', { name: service?.name }) }}
       </n-text>
       <n-alert v-if="deleteError" type="error" style="margin-top: 12px">
         {{ deleteError }}
       </n-alert>
       <template #footer>
         <n-space justify="end">
-          <n-button :disabled="deleting" @click="closeDelete">Отмена</n-button>
+          <n-button :disabled="deleting" @click="closeDelete">{{ $t('common.cancel') }}</n-button>
           <n-button type="error" :loading="deleting" @click="onConfirmDelete">
-            Удалить
+            {{ $t('common.delete') }}
           </n-button>
         </n-space>
       </template>

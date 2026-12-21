@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   addDays,
   addMonths,
@@ -12,7 +13,8 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns'
-import { ru } from 'date-fns/locale'
+import { fallbackError } from '../i18n'
+import { collatorLocale, dateFnsLocale } from '../i18n/dates'
 import {
   AddOutline,
   CalendarOutline,
@@ -32,7 +34,16 @@ import type { useDuty } from '../composables/useDuty'
 import type { DutyCalendar, DutyDay, DutyMember } from '../types/duty'
 import { dutyRoleLabel, shortDutyName, telegramHandle } from '../types/duty'
 
-const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+const { t } = useI18n()
+const WEEKDAYS = computed(() => [
+  t('duty.weekdays.mon'),
+  t('duty.weekdays.tue'),
+  t('duty.weekdays.wed'),
+  t('duty.weekdays.thu'),
+  t('duty.weekdays.fri'),
+  t('duty.weekdays.sat'),
+  t('duty.weekdays.sun'),
+])
 
 const {
   members,
@@ -60,7 +71,7 @@ const deletingId = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 
 const monthLabel = computed(() =>
-  format(visibleMonth.value, 'LLLL yyyy', { locale: ru }),
+  format(visibleMonth.value, 'LLLL yyyy', { locale: dateFnsLocale() }),
 )
 
 const gridDates = computed(() => {
@@ -99,7 +110,7 @@ const sortedMembers = computed(() => {
   }
   return [...map.values()].sort((a, b) => {
     if (a.role !== b.role) return a.role.localeCompare(b.role)
-    return a.display_name.localeCompare(b.display_name, 'ru')
+    return a.display_name.localeCompare(b.display_name, collatorLocale())
   })
 })
 
@@ -132,7 +143,7 @@ async function loadCalendar() {
   try {
     calendar.value = await fetchDutyCalendar(from, to)
   } catch (e) {
-    calendarError.value = e instanceof Error ? e.message : 'Не удалось загрузить календарь'
+    calendarError.value = fallbackError(e, 'duty.loadCalendarError')
   } finally {
     calendarLoading.value = false
   }
@@ -213,7 +224,7 @@ async function onDeleteMember(member: DutyMember) {
     await deleteMember(member.id)
     await loadCalendar()
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Ошибка удаления сотрудника'
+    actionError.value = fallbackError(e, 'duty.deleteMemberError')
   } finally {
     deletingId.value = null
   }
@@ -239,14 +250,14 @@ async function onMemberModalShowUpdate(value: boolean) {
         >
           <CalendarOutline />
         </n-icon>
-        <n-h1 style="margin: 0">Дежурства</n-h1>
+        <n-h1 style="margin: 0">{{ $t('duty.title') }}</n-h1>
       </n-space>
     </template>
 
     <template v-if="canMutate" #actions>
       <AppToolbarButton
-        aria-label="Добавить сотрудника"
-        title="Добавить сотрудника"
+        :aria-label="$t('duty.addMember')"
+        :title="$t('duty.addMember')"
         @click="openCreateMember"
       >
         <template #icon>
@@ -276,7 +287,7 @@ async function onMemberModalShowUpdate(value: boolean) {
             </template>
           </n-button>
           <n-button quaternary size="small" @click="visibleMonth = startOfMonth(new Date())">
-            Сегодня
+            {{ $t('common.today') }}
           </n-button>
         </n-space>
 
@@ -289,7 +300,7 @@ async function onMemberModalShowUpdate(value: boolean) {
                 type="button"
                 class="duty-week"
                 :disabled="!canMutate"
-                :title="`Назначить на неделю ${format(week[0]!, 'd MMM', { locale: ru })} — ${format(addDays(week[0]!, 4), 'd MMM', { locale: ru })}`"
+                :title="$t('duty.assignWeek', { range: `${format(week[0]!, 'd MMM', { locale: dateFnsLocale() })} — ${format(addDays(week[0]!, 4), 'd MMM', { locale: dateFnsLocale() })}` })"
                 @click="openWeek(week[0]!)"
               >
                 {{ format(week[0]!, 'I') }}
@@ -338,7 +349,7 @@ async function onMemberModalShowUpdate(value: boolean) {
                   v-if="dayOf(date)?.vacations.length"
                   class="duty-cell__vacation"
                 >
-                  Отпуск: {{ dayOf(date)!.vacations.map((item) => shortDutyName(item.display_name)).join(', ') }}
+                  {{ $t('duty.vacation', { names: dayOf(date)!.vacations.map((item) => shortDutyName(item.display_name)).join(', ') }) }}
                 </div>
               </button>
             </template>
@@ -346,12 +357,15 @@ async function onMemberModalShowUpdate(value: boolean) {
         </n-spin>
       </n-card>
 
-      <n-card title="Сотрудники">
+      <n-card :title="$t('duty.members')">
         <n-text depth="3" style="display: block; margin-bottom: 12px">
-          Telegram-username нужен, чтобы бот отмечал дежурного в чате. Уведомление уходит в начале
-          рабочего дня и по команде <n-text code>/duty</n-text>.
+          <i18n-t keypath="duty.membersHint" tag="span">
+            <template #command>
+              <n-text code>/duty</n-text>
+            </template>
+          </i18n-t>
         </n-text>
-        <n-empty v-if="!sortedMembers.length" description="Добавьте сотрудников в график" />
+        <n-empty v-if="!sortedMembers.length" :description="$t('duty.membersEmpty')" />
         <div v-else class="member-list">
           <n-card v-for="member in sortedMembers" :key="member.id" size="small" class="member-card">
             <div class="member-card__body">
@@ -361,10 +375,10 @@ async function onMemberModalShowUpdate(value: boolean) {
                   <n-tag size="small" :type="member.role === 'QA' ? 'info' : 'primary'">
                     {{ dutyRoleLabel(member.role) }}
                   </n-tag>
-                  <n-tag v-if="!member.enabled" size="small">неактивен</n-tag>
+                  <n-tag v-if="!member.enabled" size="small">{{ $t('duty.inactive') }}</n-tag>
                 </n-space>
                 <n-text depth="3">
-                  {{ telegramHandle(member.telegram_username) ?? 'Telegram не указан' }}
+                  {{ telegramHandle(member.telegram_username) ?? $t('duty.telegramMissing') }}
                 </n-text>
               </div>
               <n-space v-if="canMutate" :size="4">
@@ -374,8 +388,8 @@ async function onMemberModalShowUpdate(value: boolean) {
                   </template>
                 </n-button>
                 <n-popconfirm
-                  positive-text="Удалить"
-                  negative-text="Отмена"
+                  :positive-text="$t('common.delete')"
+                  :negative-text="$t('common.cancel')"
                   @positive-click="() => onDeleteMember(member)"
                 >
                   <template #trigger>
@@ -391,7 +405,7 @@ async function onMemberModalShowUpdate(value: boolean) {
                       </template>
                     </n-button>
                   </template>
-                  Удалить «{{ shortDutyName(member.display_name) }}» и все его дежурства?
+                  {{ $t('duty.deleteMemberConfirm', { name: shortDutyName(member.display_name) }) }}
                 </n-popconfirm>
               </n-space>
             </div>

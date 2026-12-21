@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 export type KeycloakConfig = {
   url: string
   realm: string
@@ -14,7 +16,7 @@ type KeycloakConfigResponse = {
 export async function fetchKeycloakConfig(): Promise<KeycloakConfig> {
   const res = await fetch('/api/service/keycloak')
   if (!res.ok) {
-    throw new Error('Не удалось получить настройки входа')
+    throw new Error(String(t('errors.authConfig')))
   }
   const data = (await res.json()) as KeycloakConfigResponse
   return {

@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
+import { collatorLocale } from '../i18n/dates'
 
 export interface WikiSection {
   id: string
@@ -147,7 +148,7 @@ export function buildWikiTree(
 
   for (const list of byParent.values()) {
     list.sort(
-      (a, b) => a.sort_order - b.sort_order || a.title.localeCompare(b.title, 'ru'),
+      (a, b) => a.sort_order - b.sort_order || a.title.localeCompare(b.title, collatorLocale()),
     )
   }
 
@@ -159,7 +160,7 @@ export function buildWikiTree(
   }
 
   for (const list of docsBySection.values()) {
-    list.sort((a, b) => a.title.localeCompare(b.title, 'ru'))
+    list.sort((a, b) => a.title.localeCompare(b.title, collatorLocale()))
   }
 
   function walk(parentId: string | null): WikiTreeNode[] {

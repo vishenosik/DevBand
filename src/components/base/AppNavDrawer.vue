@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
   BookOutline,
@@ -12,6 +13,7 @@ import {
 import { login, needsLogin } from '../../auth/keycloak'
 import DevBandLogo from './DevBandLogo.vue'
 
+const { t } = useI18n()
 const showLogin = needsLogin()
 
 const show = defineModel<boolean>('show', { default: false })
@@ -62,7 +64,7 @@ function onLogin() {
         </div>
       </template>
 
-      <nav class="nav-drawer__menu" aria-label="Основная навигация">
+      <nav class="nav-drawer__menu" :aria-label="t('nav.main')">
         <button
           type="button"
           class="nav-item"
@@ -70,7 +72,7 @@ function onLogin() {
           @click="go('/')"
         >
           <n-icon size="20"><HomeOutline /></n-icon>
-          <span>Главная</span>
+          <span>{{ t('nav.home') }}</span>
         </button>
 
         <button
@@ -80,7 +82,7 @@ function onLogin() {
           @click="go('/wiki')"
         >
           <n-icon size="20"><BookOutline /></n-icon>
-          <span>Вики</span>
+          <span>{{ t('nav.wiki') }}</span>
         </button>
 
         <button
@@ -90,7 +92,7 @@ function onLogin() {
           @click="go('/services')"
         >
           <n-icon size="20"><CubeOutline /></n-icon>
-          <span>Сервисы</span>
+          <span>{{ t('nav.services') }}</span>
         </button>
 
         <button
@@ -100,7 +102,7 @@ function onLogin() {
           @click="go('/duty')"
         >
           <n-icon size="20"><CalendarOutline /></n-icon>
-          <span>Дежурства</span>
+          <span>{{ t('nav.duty') }}</span>
         </button>
 
         <button
@@ -110,12 +112,12 @@ function onLogin() {
           @click="go('/settings')"
         >
           <n-icon size="20"><SettingsOutline /></n-icon>
-          <span>Настройки</span>
+          <span>{{ t('nav.settings') }}</span>
         </button>
 
         <button v-if="showLogin" type="button" class="nav-item nav-item--footer" @click="onLogin">
           <n-icon size="20"><LogInOutline /></n-icon>
-          <span>Войти</span>
+          <span>{{ t('nav.login') }}</span>
         </button>
       </nav>
     </n-drawer-content>
