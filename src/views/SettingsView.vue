@@ -85,19 +85,14 @@ const settingsStyle = computed(() => ({
 }))
 
 const {
-  themeMode,
-  setThemeMode,
+  themePreference,
+  setThemePreference,
   paletteId,
   customColors,
   activeColors,
   setPaletteId,
   setCustomColor,
 } = useTheme()
-
-const isDark = computed({
-  get: () => themeMode.value === 'dark',
-  set: (value: boolean) => setThemeMode(value ? 'dark' : 'light'),
-})
 
 const editableColors = computed<SemanticColors>(() => {
   if (paletteId.value === CUSTOM_PALETTE_ID) {
@@ -819,20 +814,54 @@ async function onClearBrandingAsset() {
 
             <n-text strong>Тема</n-text>
             <n-text depth="3">
-              Тема и палитра сохраняются в браузере и применяются только для текущего пользователя
-              на этом устройстве.
+              По умолчанию тема следует настройкам системы или браузера. Можно принудительно выбрать
+              светлую или тёмную. Выбор и палитра сохраняются в браузере и применяются только для
+              текущего пользователя на этом устройстве.
             </n-text>
 
-            <div class="settings-theme-toggle">
-              <n-icon :depth="isDark ? 3 : 1" :size="20">
-                <SunnyOutline />
-              </n-icon>
-              <n-text :depth="isDark ? 3 : 1">Светлая</n-text>
-              <n-switch v-model:value="isDark" size="large" />
-              <n-text :depth="isDark ? 1 : 3">Тёмная</n-text>
-              <n-icon :depth="isDark ? 1 : 3" :size="20">
-                <MoonOutline />
-              </n-icon>
+            <div class="settings-theme-mode" role="radiogroup" aria-label="Тема">
+              <n-button
+                class="settings-icon-btn"
+                :class="{ 'settings-theme-mode__btn--active': themePreference === 'system' }"
+                circle
+                role="radio"
+                :aria-checked="themePreference === 'system'"
+                aria-label="Системная"
+                title="Системная"
+                @click="setThemePreference('system')"
+              >
+                <template #icon>
+                  <n-icon :size="20"><SettingsOutline /></n-icon>
+                </template>
+              </n-button>
+              <n-button
+                class="settings-icon-btn"
+                :class="{ 'settings-theme-mode__btn--active': themePreference === 'light' }"
+                circle
+                role="radio"
+                :aria-checked="themePreference === 'light'"
+                aria-label="Светлая"
+                title="Светлая"
+                @click="setThemePreference('light')"
+              >
+                <template #icon>
+                  <n-icon :size="20"><SunnyOutline /></n-icon>
+                </template>
+              </n-button>
+              <n-button
+                class="settings-icon-btn"
+                :class="{ 'settings-theme-mode__btn--active': themePreference === 'dark' }"
+                circle
+                role="radio"
+                :aria-checked="themePreference === 'dark'"
+                aria-label="Тёмная"
+                title="Тёмная"
+                @click="setThemePreference('dark')"
+              >
+                <template #icon>
+                  <n-icon :size="20"><MoonOutline /></n-icon>
+                </template>
+              </n-button>
             </div>
 
             <n-divider />
@@ -1113,6 +1142,17 @@ async function onClearBrandingAsset() {
   display: inline-flex;
   align-items: center;
   line-height: 1;
+}
+
+.settings-theme-mode {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.settings-theme-mode__btn--active :deep(.n-icon) {
+  color: var(--settings-primary);
 }
 
 .branding-preview {

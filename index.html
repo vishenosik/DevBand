@@ -17,7 +17,11 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('devband-theme')
+          var stored = localStorage.getItem('devband-theme')
+          var mode = stored
+          if (stored !== 'dark' && stored !== 'light') {
+            mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
           var color = mode === 'dark' ? '#101014' : '#ffffff'
           document.documentElement.style.backgroundColor = color
           document.documentElement.style.colorScheme = mode === 'dark' ? 'dark' : 'light'
