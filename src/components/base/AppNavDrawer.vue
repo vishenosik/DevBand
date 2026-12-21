@@ -10,9 +10,11 @@ import {
   SettingsOutline,
 } from '@vicons/ionicons5'
 import { login, needsLogin } from '../../auth/keycloak'
+import { useBrandingState } from '../../composables/useBranding'
 import DevBandLogo from './DevBandLogo.vue'
 
 const showLogin = needsLogin()
+const { serviceName, logoUrl } = useBrandingState()
 
 const show = defineModel<boolean>('show', { default: false })
 
@@ -57,8 +59,8 @@ function onLogin() {
     >
       <template #header>
         <div class="nav-drawer__brand">
-          <DevBandLogo :size="28" class="nav-drawer__logo" />
-          <span>DevBand</span>
+          <DevBandLogo :size="28" :src="logoUrl" :name="serviceName" class="nav-drawer__logo" />
+          <span>{{ serviceName }}</span>
         </div>
       </template>
 

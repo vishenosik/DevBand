@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useThemeVars } from 'naive-ui'
 import {
   ColorPaletteOutline,
+  ImageOutline,
   ListOutline,
   MoonOutline,
   NotificationsOutline,
@@ -38,9 +39,12 @@ import {
   type TelegramChat,
 } from '../api/telegram'
 import { isAuthEnabled, isAuthenticated } from '../auth/keycloak'
+import { useBrandingState } from '../composables/useBranding'
 import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePermissionsState } from '../composables/usePermissions'
 import { useTheme } from '../composables/useTheme'
+import DevBandLogo from '../components/base/DevBandLogo.vue'
+import { BRANDING_MAX_BYTES, DEFAULT_SERVICE_NAME } from '../api/branding'
 import type { SemanticColors } from '../theme/colorUtils'
 import {
   CUSTOM_PALETTE_ID,
@@ -50,7 +54,7 @@ import {
   findPalettePreset,
 } from '../theme/palettes'
 
-const SETTINGS_SECTION_IDS = ['notifications', 'telegram', 'appearance'] as const
+const SETTINGS_SECTION_IDS = ['notifications', 'telegram', 'branding', 'appearance'] as const
 
 function isSettingsSectionId(value: string | undefined): value is SettingsSectionId {
   return SETTINGS_SECTION_IDS.includes(value as SettingsSectionId)
@@ -92,7 +96,15 @@ const editableColors = computed<SemanticColors>(() => {
   return preset?.colors ?? customColors.value
 })
 
-const { canTelegramSettings } = usePermissionsState()
+const { canTelegramSettings, canBrandingSettings } = usePermissionsState()
+const {
+  serviceName: brandingServiceName,
+  logoUrl: brandingLogoUrl,
+  faviconUrl: brandingFaviconUrl,
+  saveName: saveBrandingName,
+  uploadAsset: uploadBrandingAssetFile,
+  clearAsset: clearBrandingAssetFile,
+} = useBrandingState()
 
 const navItems = computed<SettingsNavItem[]>(() => {
   const items: SettingsNavItem[] = [
@@ -107,6 +119,13 @@ const navItems = computed<SettingsNavItem[]>(() => {
       id: 'telegram',
       label: 'Telegram',
       icon: PaperPlaneOutline,
+    })
+  }
+  if (canBrandingSettings.value) {
+    items.push({
+      id: 'branding',
+      label: 'Брендинг',
+      icon: ImageOutline,
     })
   }
   items.push({
@@ -375,6 +394,74 @@ function chatLabel(chat: TelegramChat) {
 }
 
 const dutyMentionPlaceholder = '{{.TelegramMention}}'
+
+const brandingName = ref(brandingServiceName.value)
+const brandingSaving = ref(false)
+const brandingUploading = ref<'logo' | 'favicon' | null>(null)
+const brandingError = ref<string | null>(null)
+const logoInput = ref<HTMLInputElement | null>(null)
+const faviconInput = ref<HTMLInputElement | null>(null)
+const brandingAccept = 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/x-icon,.ico,.svg,.png,.jpg,.jpeg,.gif,.webp'
+
+watch(brandingServiceName, (value) => {
+  brandingName.value = value
+})
+
+function pickBrandingAsset(kind: 'logo' | 'favicon') {
+  if (kind === 'logo') {
+    logoInput.value?.click()
+    return
+  }
+  faviconInput.value?.click()
+}
+
+async function onBrandingFile(kind: 'logo' | 'favicon', event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (file.size > BRANDING_MAX_BYTES) {
+    brandingError.value = 'Файл больше 1 МБ'
+    return
+  }
+
+  brandingUploading.value = kind
+  brandingError.value = null
+  try {
+    await uploadBrandingAssetFile(kind, file)
+  } catch (e) {
+    brandingError.value = e instanceof Error ? e.message : 'Не удалось загрузить изображение'
+  } finally {
+    brandingUploading.value = null
+  }
+}
+
+async function onSaveBrandingName() {
+  if (brandingSaving.value) return
+  brandingSaving.value = true
+  brandingError.value = null
+  try {
+    await saveBrandingName(brandingName.value)
+  } catch (e) {
+    brandingError.value = e instanceof Error ? e.message : 'Не удалось сохранить название'
+  } finally {
+    brandingSaving.value = false
+  }
+}
+
+async function onResetBrandingName() {
+  brandingName.value = DEFAULT_SERVICE_NAME
+  await onSaveBrandingName()
+}
+
+async function onClearBrandingAsset(kind: 'logo' | 'favicon') {
+  brandingError.value = null
+  try {
+    await clearBrandingAssetFile(kind)
+  } catch (e) {
+    brandingError.value = e instanceof Error ? e.message : 'Не удалось сбросить изображение'
+  }
+}
 </script>
 
 <template>
@@ -579,6 +666,113 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
               </n-alert>
             </n-space>
           </n-spin>
+        </div>
+
+        <div v-show="activeSection === 'branding'" class="settings-panel">
+          <n-space vertical :size="16">
+            <n-text depth="3">
+              Название сервиса, логотип и favicon применяются ко всему инстансу: вкладке браузера,
+              боковой панели и главной странице. Если ничего не задано, используется брендинг
+              DevBand.
+            </n-text>
+
+            <n-text strong>Название сервиса</n-text>
+            <n-input
+              v-model:value="brandingName"
+              maxlength="80"
+              show-count
+              placeholder="DevBand"
+            />
+            <n-space>
+              <n-button type="primary" :loading="brandingSaving" @click="onSaveBrandingName">
+                Сохранить название
+              </n-button>
+              <n-button
+                quaternary
+                :disabled="brandingName === DEFAULT_SERVICE_NAME && brandingServiceName === DEFAULT_SERVICE_NAME"
+                @click="onResetBrandingName"
+              >
+                Сбросить
+              </n-button>
+            </n-space>
+
+            <n-divider />
+
+            <n-text strong>Логотип</n-text>
+            <n-text depth="3">PNG, JPEG, GIF, WebP, SVG или ICO, до 1 МБ.</n-text>
+            <n-space align="center" :size="16">
+              <div class="branding-preview">
+                <DevBandLogo
+                  :size="48"
+                  :src="brandingLogoUrl"
+                  :name="brandingServiceName"
+                  class="branding-preview__mark"
+                />
+              </div>
+              <n-space>
+                <n-button :loading="brandingUploading === 'logo'" @click="pickBrandingAsset('logo')">
+                  Загрузить
+                </n-button>
+                <n-button
+                  quaternary
+                  :disabled="!brandingLogoUrl"
+                  @click="onClearBrandingAsset('logo')"
+                >
+                  Сбросить
+                </n-button>
+              </n-space>
+            </n-space>
+            <input
+              ref="logoInput"
+              type="file"
+              :accept="brandingAccept"
+              hidden
+              @change="(event) => onBrandingFile('logo', event)"
+            />
+
+            <n-divider />
+
+            <n-text strong>Favicon</n-text>
+            <n-text depth="3">Отображается на вкладке браузера. PNG, JPEG, GIF, WebP, SVG или ICO, до 1 МБ.</n-text>
+            <n-space align="center" :size="16">
+              <div class="branding-preview branding-preview--favicon">
+                <img
+                  v-if="brandingFaviconUrl"
+                  :src="brandingFaviconUrl"
+                  alt="Favicon"
+                  width="32"
+                  height="32"
+                />
+                <img v-else src="/favicon.svg" alt="Favicon" width="32" height="32" />
+              </div>
+              <n-space>
+                <n-button
+                  :loading="brandingUploading === 'favicon'"
+                  @click="pickBrandingAsset('favicon')"
+                >
+                  Загрузить
+                </n-button>
+                <n-button
+                  quaternary
+                  :disabled="!brandingFaviconUrl"
+                  @click="onClearBrandingAsset('favicon')"
+                >
+                  Сбросить
+                </n-button>
+              </n-space>
+            </n-space>
+            <input
+              ref="faviconInput"
+              type="file"
+              :accept="brandingAccept"
+              hidden
+              @change="(event) => onBrandingFile('favicon', event)"
+            />
+
+            <n-alert v-if="brandingError" type="error" :bordered="false">
+              {{ brandingError }}
+            </n-alert>
+          </n-space>
         </div>
 
         <div v-show="activeSection === 'appearance'" class="settings-panel">
@@ -806,6 +1000,26 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
 .mono :deep(.n-input__input-el) {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 13px;
+}
+
+.branding-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--n-border-color, var(--border));
+  border-radius: 8px;
+  background: var(--n-color, var(--card));
+}
+
+.branding-preview--favicon {
+  width: 48px;
+  height: 48px;
+}
+
+.branding-preview__mark {
+  color: var(--n-primary-color);
 }
 
 .palette-grid {
