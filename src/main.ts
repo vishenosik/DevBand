@@ -14,5 +14,5 @@ async function bootstrap() {
 
 void bootstrap().catch((err) => {
   console.error('Failed to start app', err)
-  document.body.textContent = 'Не удалось войти. Обновите страницу или проверьте Keycloak.'
+  document.body.textContent = 'Не удалось войти.'
 })
