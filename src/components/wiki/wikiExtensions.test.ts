@@ -200,6 +200,9 @@ describe('wiki image resize handles', () => {
     expect(root.querySelector('[data-resize-handle="right"]')).toBeTruthy()
     expect(root.querySelector('[data-resize-handle="bottom"]')).toBeTruthy()
     expect(root.querySelector('[data-resize-handle="bottom-right"]')).toBeTruthy()
+    expect(root.querySelector('[data-resize-handle="bottom"]')?.getAttribute('style')).toMatch(
+      /bottom:\s*0px/,
+    )
 
     editor.setEditable(false)
     editor.commands.setContent(editor.getJSON())

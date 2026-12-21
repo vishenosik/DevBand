@@ -492,8 +492,7 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
   cursor: pointer;
 }
 
-.wiki-editor__body :deep(.tiptap img),
-.wiki-editor__body :deep([data-resize-wrapper] img) {
+.wiki-editor__body :deep(.tiptap img) {
   max-width: 100%;
   height: auto;
   border-radius: var(--radius);
@@ -501,38 +500,57 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 
 .wiki-editor__body :deep([data-resize-container][data-node='image']) {
   max-width: 100%;
+  width: max-content;
   margin: 0.6em 0;
+  align-items: flex-start;
 }
 
 .wiki-editor__body :deep([data-resize-wrapper]) {
   max-width: 100%;
   width: max-content;
+  line-height: 0;
+  font-size: 0;
+}
+
+.wiki-editor__body :deep([data-resize-wrapper] img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
 }
 
 .wiki-editor__body :deep([data-resize-handle]) {
   z-index: 20;
+  box-sizing: border-box;
   background: var(--wiki-primary, var(--n-primary-color));
 }
 
 .wiki-editor__body :deep([data-resize-handle='right']) {
-  width: 4px;
-  right: -2px;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 3px;
+  opacity: 0;
   cursor: ew-resize;
   cursor: col-resize;
 }
 
 .wiki-editor__body :deep([data-resize-handle='bottom']) {
-  height: 4px;
-  bottom: -2px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  opacity: 0;
   cursor: ns-resize;
   cursor: row-resize;
 }
 
 .wiki-editor__body :deep([data-resize-handle='bottom-right']) {
-  width: 8px;
-  height: 8px;
-  right: -3px;
-  bottom: -3px;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  opacity: 0;
   cursor: nwse-resize;
 }
 
