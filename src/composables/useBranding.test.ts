@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchBranding } from '../api/branding'
 import { DEFAULT_SERVICE_NAME, applyDocumentBranding, useBranding } from './useBranding'
+import { useTheme } from './useTheme'
 
 vi.mock('../api/branding', async () => {
   const actual = await vi.importActual<typeof import('../api/branding')>('../api/branding')
@@ -33,13 +34,14 @@ describe('useBranding', () => {
   beforeEach(() => {
     vi.mocked(fetchBranding).mockReset()
     document.title = DEFAULT_SERVICE_NAME
+    useTheme().setThemeMode('light')
   })
 
-  it('applies service name and favicon from the API', async () => {
+  it('applies service name and uses the logo as favicon', async () => {
     vi.mocked(fetchBranding).mockResolvedValue({
       service_name: 'Acme Ops',
       logo_url: '/api/service/branding/logo?v=1',
-      favicon_url: '/api/service/branding/favicon?v=1',
+      logo_dark_url: null,
       updated_at: '2026-12-21T00:00:00Z',
     })
 
@@ -47,9 +49,45 @@ describe('useBranding', () => {
       await state.refresh()
       expect(state.serviceName).toBe('Acme Ops')
       expect(state.logoUrl).toBe('/api/service/branding/logo?v=1')
+      expect(state.activeLogoUrl).toBe('/api/service/branding/logo?v=1')
       expect(document.title).toBe('Acme Ops')
       const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
-      expect(icon?.getAttribute('href')).toBe('/api/service/branding/favicon?v=1')
+      expect(icon?.getAttribute('href')).toBe('/api/service/branding/logo?v=1')
+    })
+  })
+
+  it('uses the dark logo in dark theme and falls back to the light logo', async () => {
+    useTheme().setThemeMode('dark')
+    vi.mocked(fetchBranding).mockResolvedValue({
+      service_name: 'Acme Ops',
+      logo_url: '/api/service/branding/logo?v=1',
+      logo_dark_url: '/api/service/branding/logo-dark?v=2',
+      updated_at: '2026-12-21T00:00:00Z',
+    })
+
+    await withBranding(async (state) => {
+      await state.refresh()
+      expect(state.activeLogoUrl).toBe('/api/service/branding/logo-dark?v=2')
+      const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+      expect(icon?.getAttribute('href')).toBe('/api/service/branding/logo-dark?v=2')
+
+      useTheme().setThemeMode('light')
+      expect(state.activeLogoUrl).toBe('/api/service/branding/logo?v=1')
+    })
+  })
+
+  it('falls back to the light logo in dark theme when no dark logo is set', async () => {
+    useTheme().setThemeMode('dark')
+    vi.mocked(fetchBranding).mockResolvedValue({
+      service_name: 'Acme Ops',
+      logo_url: '/api/service/branding/logo?v=1',
+      logo_dark_url: null,
+      updated_at: '2026-12-21T00:00:00Z',
+    })
+
+    await withBranding(async (state) => {
+      await state.refresh()
+      expect(state.activeLogoUrl).toBe('/api/service/branding/logo?v=1')
     })
   })
 
@@ -60,6 +98,7 @@ describe('useBranding', () => {
       await state.refresh()
       expect(state.serviceName).toBe(DEFAULT_SERVICE_NAME)
       expect(state.logoUrl).toBeNull()
+      expect(state.logoDarkUrl).toBeNull()
       expect(state.error).toBe('offline')
       expect(document.title).toBe(DEFAULT_SERVICE_NAME)
     })
@@ -67,8 +106,8 @@ describe('useBranding', () => {
 })
 
 describe('applyDocumentBranding', () => {
-  it('restores the default favicon when none is set', () => {
-    applyDocumentBranding('Ops', '/custom.ico')
+  it('restores the default favicon when no logo is set', () => {
+    applyDocumentBranding('Ops', '/api/service/branding/logo?v=1')
     applyDocumentBranding('Ops', null)
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     expect(icon?.getAttribute('href')).toBe('/favicon.svg')

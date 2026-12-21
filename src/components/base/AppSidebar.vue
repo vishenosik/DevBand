@@ -29,7 +29,7 @@ const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
 const showLogin = needsLogin()
-const { serviceName, logoUrl } = useBrandingState()
+const { serviceName, activeLogoUrl } = useBrandingState()
 
 const activeKey = computed(() => {
   if (route.path.startsWith('/settings')) return 'settings'
@@ -125,7 +125,7 @@ function handleMenuUpdate(key: string) {
         <router-link to="/" class="sidebar-logo" :class="{ 'sidebar-logo--collapsed': collapsed }">
           <DevBandLogo
             :size="LOGO_SIZE"
-            :src="logoUrl"
+            :src="activeLogoUrl"
             :name="serviceName"
             class="sidebar-logo-icon"
           />
