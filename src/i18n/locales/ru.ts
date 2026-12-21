@@ -357,6 +357,7 @@ const ru: LocaleMessages<typeof en> = {
     backToSections: 'К разделам',
     deleting: 'Удаление…',
     editorPlaceholder: 'Начните писать…',
+    copiedToClipboard: 'Скопировано в буфер обмена',
     documentTitleAria: 'Название документа',
     renameSection: 'Переименовать раздел',
     nestedSectionIn: 'Вложенный раздел в «{title}»',

@@ -357,6 +357,7 @@ const en = {
     backToSections: 'Back to sections',
     deleting: 'Deleting…',
     editorPlaceholder: 'Start writing…',
+    copiedToClipboard: 'Copied to clipboard',
     documentTitleAria: 'Document title',
     renameSection: 'Rename section',
     nestedSectionIn: 'Nested section in “{title}”',
