@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { fallbackError } from '../../i18n'
 import { CloudUploadOutline, CloseOutline } from '@vicons/ionicons5'
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/vue-3'
 import type { MediaDropKind } from './mediaDropZone'
 import { insertWikiMediaAt } from '../../utils/wikiMedia'
 
+const { t } = useI18n()
 const props = defineProps<NodeViewProps>()
 
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -19,13 +22,11 @@ const kind = computed<MediaDropKind>(() =>
 const accept = computed(() => (kind.value === 'image' ? 'image/*' : undefined))
 
 const title = computed(() =>
-  kind.value === 'image' ? 'Перетащите изображение' : 'Перетащите файл',
+  kind.value === 'image' ? t('wiki.dropImage') : t('wiki.dropFile'),
 )
 
 const hint = computed(() =>
-  kind.value === 'image'
-    ? 'или нажмите, чтобы выбрать фото'
-    : 'или нажмите, чтобы выбрать файл',
+  kind.value === 'image' ? t('wiki.chooseImage') : t('wiki.chooseFile'),
 )
 
 function isAccepted(file: File) {
@@ -35,9 +36,7 @@ function isAccepted(file: File) {
 async function applyFiles(files: File[]) {
   const accepted = files.filter(isAccepted)
   if (!accepted.length) {
-    error.value = kind.value === 'image'
-      ? 'Можно загрузить только изображение'
-      : 'Выберите файл'
+    error.value = kind.value === 'image' ? t('wiki.imageOnly') : t('wiki.chooseAFile')
     return
   }
 
@@ -52,7 +51,7 @@ async function applyFiles(files: File[]) {
       to: from + props.node.nodeSize,
     })
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Не удалось загрузить'
+    error.value = fallbackError(err, 'wiki.uploadError')
   } finally {
     uploading.value = false
   }
@@ -115,8 +114,8 @@ function removeZone(event: MouseEvent) {
     <button
       type="button"
       class="wiki-media-dropzone__close"
-      aria-label="Убрать"
-      title="Убрать"
+      :aria-label="$t('common.remove')"
+      :title="$t('common.remove')"
       @click="removeZone"
     >
       <n-icon :size="16"><CloseOutline /></n-icon>
@@ -125,7 +124,7 @@ function removeZone(event: MouseEvent) {
       <CloudUploadOutline />
     </n-icon>
     <p class="wiki-media-dropzone__title">
-      {{ uploading ? 'Загрузка…' : title }}
+      {{ uploading ? $t('wiki.uploading') : title }}
     </p>
     <p v-if="!uploading" class="wiki-media-dropzone__hint">{{ hint }}</p>
     <p v-if="error" class="wiki-media-dropzone__error">{{ error }}</p>

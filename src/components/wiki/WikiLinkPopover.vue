@@ -233,7 +233,7 @@ defineExpose({ open: openFromToolbar })
       class="wiki-link-popover"
       :style="popoverStyle"
       role="dialog"
-      aria-label="Ссылка"
+      :aria-label="$t('wiki.link')"
       @mousedown="onPopoverMouseDown"
     >
       <input
@@ -255,8 +255,8 @@ defineExpose({ open: openFromToolbar })
         size="small"
         class="wiki-link-popover__btn"
         :disabled="!canApply"
-        aria-label="Применить"
-        title="Применить"
+        :aria-label="$t('common.apply')"
+        :title="$t('common.apply')"
         @click="setLink"
       >
         <template #icon>
@@ -270,8 +270,8 @@ defineExpose({ open: openFromToolbar })
         size="small"
         class="wiki-link-popover__btn"
         :disabled="!canOpen"
-        aria-label="Открыть"
-        title="Открыть"
+        :aria-label="$t('common.open')"
+        :title="$t('common.open')"
         @click="openLink"
       >
         <template #icon>
@@ -284,8 +284,8 @@ defineExpose({ open: openFromToolbar })
         size="small"
         class="wiki-link-popover__btn"
         :disabled="!isActive"
-        aria-label="Убрать"
-        title="Убрать"
+        :aria-label="$t('common.remove')"
+        :title="$t('common.remove')"
         @click="removeLink"
       >
         <template #icon>

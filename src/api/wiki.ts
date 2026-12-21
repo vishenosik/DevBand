@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { graphqlRequest } from './graphql'
 import { formatPayloadErrors } from './services'
 import type { UserError } from '../types/services'
@@ -174,7 +175,7 @@ export async function fetchWikiDocument(id: string): Promise<WikiDocument> {
     id,
   })
   if (!data.wiki_document) {
-    throw new Error('Документ не найден')
+    throw new Error(String(t('errors.wikiDocumentNotFound')))
   }
   return toWikiDocument(data.wiki_document)
 }
@@ -189,7 +190,7 @@ export async function createWikiSection(input: CreateWikiSectionInput): Promise<
       },
     },
   )
-  return unwrapSection(data.create_wiki_section, 'Раздел не был создан')
+  return unwrapSection(data.create_wiki_section, String(t('errors.wikiSectionNotCreated')))
 }
 
 export async function updateWikiSection(input: UpdateWikiSectionInput): Promise<WikiSection> {
@@ -197,7 +198,7 @@ export async function updateWikiSection(input: UpdateWikiSectionInput): Promise<
     UPDATE_WIKI_SECTION_MUTATION,
     { input },
   )
-  return unwrapSection(data.update_wiki_section, 'Раздел не был обновлён')
+  return unwrapSection(data.update_wiki_section, String(t('errors.wikiSectionNotUpdated')))
 }
 
 export async function deleteWikiSection(id: string): Promise<void> {
@@ -205,7 +206,7 @@ export async function deleteWikiSection(id: string): Promise<void> {
     DELETE_WIKI_SECTION_MUTATION,
     { id },
   )
-  unwrapDelete(data.delete_wiki_section, 'Не удалось удалить раздел')
+  unwrapDelete(data.delete_wiki_section, String(t('errors.wikiSectionNotDeleted')))
 }
 
 export async function createWikiDocument(input: CreateWikiDocumentInput): Promise<WikiDocument> {
@@ -219,7 +220,7 @@ export async function createWikiDocument(input: CreateWikiDocumentInput): Promis
       },
     },
   )
-  return unwrapDocument(data.create_wiki_document, 'Документ не был создан')
+  return unwrapDocument(data.create_wiki_document, String(t('errors.wikiDocumentNotCreated')))
 }
 
 export async function updateWikiDocument(input: UpdateWikiDocumentInput): Promise<WikiDocument> {
@@ -234,7 +235,7 @@ export async function updateWikiDocument(input: UpdateWikiDocumentInput): Promis
       },
     },
   )
-  return unwrapDocument(data.update_wiki_document, 'Документ не был сохранён')
+  return unwrapDocument(data.update_wiki_document, String(t('errors.wikiDocumentNotSaved')))
 }
 
 export async function deleteWikiDocument(id: string): Promise<void> {
@@ -242,5 +243,5 @@ export async function deleteWikiDocument(id: string): Promise<void> {
     DELETE_WIKI_DOCUMENT_MUTATION,
     { id },
   )
-  unwrapDelete(data.delete_wiki_document, 'Не удалось удалить документ')
+  unwrapDelete(data.delete_wiki_document, String(t('errors.wikiDocumentNotDeleted')))
 }

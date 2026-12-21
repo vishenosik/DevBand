@@ -5,7 +5,6 @@ export const CUSTOM_PALETTE_ID = 'custom'
 
 export interface PalettePreset {
   id: string
-  label: string
   colors: SemanticColors
 }
 
@@ -20,12 +19,10 @@ export const DEFAULT_SEMANTIC_COLORS: SemanticColors = {
 export const PALETTE_PRESETS: PalettePreset[] = [
   {
     id: DEFAULT_PALETTE_ID,
-    label: 'По умолчанию',
     colors: DEFAULT_SEMANTIC_COLORS,
   },
   {
     id: 'blue',
-    label: 'Синяя',
     colors: {
       primary: '#2080f0',
       success: '#18a058',
@@ -36,7 +33,6 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   },
   {
     id: 'purple',
-    label: 'Фиолетовая',
     colors: {
       primary: '#7c3aed',
       success: '#16a34a',
@@ -47,7 +43,6 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   },
   {
     id: 'rose',
-    label: 'Розовая',
     colors: {
       primary: '#e11d48',
       success: '#059669',
@@ -58,7 +53,6 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   },
   {
     id: 'teal',
-    label: 'Бирюзовая',
     colors: {
       primary: '#0d9488',
       success: '#059669',
@@ -69,7 +63,6 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   },
   {
     id: 'amber',
-    label: 'Янтарная',
     colors: {
       primary: '#d97706',
       success: '#16a34a',
@@ -82,13 +75,12 @@ export const PALETTE_PRESETS: PalettePreset[] = [
 
 export const SEMANTIC_COLOR_FIELDS: Array<{
   key: keyof SemanticColors
-  label: string
 }> = [
-  { key: 'primary', label: 'Основной' },
-  { key: 'success', label: 'Успех' },
-  { key: 'warning', label: 'Предупреждение' },
-  { key: 'error', label: 'Ошибка' },
-  { key: 'info', label: 'Информация' },
+  { key: 'primary' },
+  { key: 'success' },
+  { key: 'warning' },
+  { key: 'error' },
+  { key: 'info' },
 ]
 
 export function findPalettePreset(id: string): PalettePreset | undefined {

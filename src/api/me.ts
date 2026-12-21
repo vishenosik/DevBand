@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { apiHeaders } from './http'
 
 export type MeResponse = {
@@ -11,7 +12,7 @@ export async function fetchMe(): Promise<MeResponse> {
     headers: await apiHeaders(),
   })
   if (!res.ok) {
-    throw new Error('Не удалось загрузить профиль доступов')
+    throw new Error(String(t('errors.me')))
   }
   const data = (await res.json()) as MeResponse
   return {

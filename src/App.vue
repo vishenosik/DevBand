@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch } from 'vue'
-import { dateRuRU, ruRU } from 'naive-ui'
+import { dateEnUS, dateRuRU, enUS, ruRU } from 'naive-ui'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AppNavDrawer from './components/base/AppNavDrawer.vue'
 import AppSidebar from './components/base/AppSidebar.vue'
@@ -12,11 +13,14 @@ import { usePwaMode } from './composables/usePwaMode'
 import { useServices } from './composables/useServices'
 import { useTheme } from './composables/useTheme'
 
+const { locale } = useI18n()
 const servicesState = useServices()
 const groupsState = useGroups()
 const permissionsState = usePermissions()
 const dutyState = useDuty()
 const { naiveTheme, themeOverrides, themeMode } = useTheme()
+const naiveLocale = computed(() => (locale.value === 'ru' ? ruRU : enUS))
+const naiveDateLocale = computed(() => (locale.value === 'ru' ? dateRuRU : dateEnUS))
 const { isMobile } = useMobileLayout()
 const { isPwa } = usePwaMode()
 const route = useRoute()
@@ -51,8 +55,8 @@ watch(
   <n-config-provider
     :theme="naiveTheme"
     :theme-overrides="themeOverrides"
-    :locale="ruRU"
-    :date-locale="dateRuRU"
+    :locale="naiveLocale"
+    :date-locale="naiveDateLocale"
     class="app-root"
     :class="{ 'app-root--chat-first': useChatFirstShell }"
   >

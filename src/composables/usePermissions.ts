@@ -1,6 +1,7 @@
 import { computed, inject, onUnmounted, ref } from 'vue'
 import { fetchMe } from '../api/me'
 import { onAccessTokenRefresh } from '../auth/keycloak'
+import { fallbackError } from '../i18n'
 
 export const PERMISSION_SERVICES_VIEW = 'services.view'
 export const PERMISSION_SERVICES_EDIT = 'services.edit'
@@ -40,7 +41,7 @@ export function usePermissions() {
       subject.value = ''
       roles.value = []
       permissions.value = []
-      error.value = err instanceof Error ? err.message : 'Не удалось загрузить права доступа'
+      error.value = fallbackError(err, 'errors.permissions')
     } finally {
       loaded.value = true
     }

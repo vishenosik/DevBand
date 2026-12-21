@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -24,6 +24,13 @@
           document.documentElement.classList.toggle('dark', mode === 'dark')
           var meta = document.querySelector('meta[name="theme-color"]')
           if (meta) meta.setAttribute('content', color)
+          var storedLang = localStorage.getItem('devband-locale')
+          var lang = storedLang === 'en' || storedLang === 'ru' ? storedLang : null
+          if (!lang) {
+            var nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en'
+            lang = String(nav).toLowerCase().indexOf('ru') === 0 ? 'ru' : 'en'
+          }
+          document.documentElement.lang = lang
         } catch (e) {}
       })()
     </script>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { fallbackError } from '../../i18n'
 import type { useGroups } from '../../composables/useGroups'
 import type { ServiceGroup } from '../../types/services'
 
@@ -14,6 +16,7 @@ const emit = defineEmits<{
   updated: [group: ServiceGroup]
 }>()
 
+const { t } = useI18n()
 const { createGroup, updateGroup } = inject<ReturnType<typeof useGroups>>('groups')!
 
 const name = ref('')
@@ -23,8 +26,8 @@ const formError = ref<string | null>(null)
 
 const isEdit = computed(() => !!props.group)
 const formValid = () => name.value.trim().length > 0
-const title = computed(() => (isEdit.value ? 'Редактирование группы' : 'Новая группа'))
-const submitLabel = computed(() => (isEdit.value ? 'Сохранить' : 'Создать'))
+const title = computed(() => (isEdit.value ? t('services.editGroupTitle') : t('services.newGroupTitle')))
+const submitLabel = computed(() => (isEdit.value ? t('services.saveGroup') : t('services.createGroup')))
 
 watch(
   () => [props.show, props.group] as const,
@@ -64,9 +67,10 @@ async function onSubmit() {
     }
     emit('update:show', false)
   } catch (e) {
-    formError.value = e instanceof Error ? e.message : isEdit.value
-      ? 'Ошибка сохранения группы'
-      : 'Ошибка создания группы'
+    formError.value = fallbackError(
+      e,
+      isEdit.value ? 'services.groupSaveError' : 'services.groupCreateError',
+    )
   } finally {
     saving.value = false
   }
@@ -86,19 +90,19 @@ async function onSubmit() {
     @update:show="emit('update:show', $event)"
   >
     <n-form label-placement="top" @submit.prevent="onSubmit">
-      <n-form-item label="Название" required>
+      <n-form-item :label="$t('services.groupName')" required>
         <n-input
           v-model:value="name"
           placeholder="production"
           :disabled="saving"
         />
       </n-form-item>
-      <n-form-item label="Описание">
+      <n-form-item :label="$t('common.description')">
         <n-input
           v-model:value="description"
           type="textarea"
           :rows="2"
-          placeholder="Краткое описание группы"
+          :placeholder="$t('services.groupDescriptionPlaceholder')"
           :disabled="saving"
         />
       </n-form-item>
@@ -109,7 +113,7 @@ async function onSubmit() {
 
     <template #footer>
       <n-space justify="end">
-        <n-button :disabled="saving" @click="close">Отмена</n-button>
+        <n-button :disabled="saving" @click="close">{{ $t('common.cancel') }}</n-button>
         <n-button type="primary" :loading="saving" :disabled="!formValid()" @click="onSubmit">
           {{ submitLabel }}
         </n-button>

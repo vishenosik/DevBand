@@ -16,44 +16,55 @@ import DevBandLogo from '../components/base/DevBandLogo.vue'
     <n-space vertical :size="16" style="max-width: 720px">
       <DutyTodayCard />
 
-      <n-card title="О проекте">
+      <n-card :title="$t('home.aboutTitle')">
         <n-text>
-          DevBand — self-hosted веб-интерфейс для мониторинга сервисов и их состояния в
-          реальном времени. Позволяет просматривать статус health-check'ов, управлять
-          конфигурацией сервисов и отслеживать доступность инфраструктуры.
+          {{ $t('home.about') }}
         </n-text>
       </n-card>
 
-      <n-card title="Стек">
+      <n-card :title="$t('home.stackTitle')">
         <n-descriptions :column="1" label-placement="left" bordered>
-          <n-descriptions-item label="Frontend">
+          <n-descriptions-item :label="$t('home.stackFrontend')">
             Vue 3, TypeScript, Naive UI, Vite
           </n-descriptions-item>
-          <n-descriptions-item label="Backend">
+          <n-descriptions-item :label="$t('home.stackBackend')">
             DevBand-API-Gateway (Go)
           </n-descriptions-item>
-          <n-descriptions-item label="Связь">
-            REST API и WebSocket
+          <n-descriptions-item :label="$t('home.stackTransport')">
+            {{ $t('home.stackTransportValue') }}
           </n-descriptions-item>
         </n-descriptions>
       </n-card>
 
-      <n-card title="Разделы">
+      <n-card :title="$t('home.sectionsTitle')">
         <n-ul>
           <n-li>
-            <router-link to="/wiki">Вики</router-link> — разделы и документы команды
+            <i18n-t keypath="home.wikiItem" tag="span">
+              <template #wiki>
+                <router-link to="/wiki">{{ $t('nav.wiki') }}</router-link>
+              </template>
+            </i18n-t>
           </n-li>
           <n-li>
-            <router-link to="/services">Сервисы</router-link> — список сервисов, их статус
-            и детальная информация
+            <i18n-t keypath="home.servicesItem" tag="span">
+              <template #services>
+                <router-link to="/services">{{ $t('nav.services') }}</router-link>
+              </template>
+            </i18n-t>
           </n-li>
           <n-li>
-            <router-link to="/duty">Дежурства</router-link> — график дежурств, отпуска и
-            праздники
+            <i18n-t keypath="home.dutyItem" tag="span">
+              <template #duty>
+                <router-link to="/duty">{{ $t('nav.duty') }}</router-link>
+              </template>
+            </i18n-t>
           </n-li>
           <n-li>
-            <router-link to="/settings">Настройки</router-link> — тема оформления и
-            параметры интерфейса
+            <i18n-t keypath="home.settingsItem" tag="span">
+              <template #settings>
+                <router-link to="/settings">{{ $t('nav.settings') }}</router-link>
+              </template>
+            </i18n-t>
           </n-li>
         </n-ul>
       </n-card>
