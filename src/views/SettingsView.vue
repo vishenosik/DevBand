@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useThemeVars } from 'naive-ui'
 import {
+  CloudUploadOutline,
   ColorPaletteOutline,
-  ImageOutline,
   ListOutline,
   MoonOutline,
   NotificationsOutline,
   PaperPlaneOutline,
+  RefreshOutline,
   SettingsOutline,
   SunnyOutline,
 } from '@vicons/ionicons5'
@@ -42,7 +43,7 @@ import { isAuthEnabled, isAuthenticated } from '../auth/keycloak'
 import { useBrandingState } from '../composables/useBranding'
 import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePermissionsState } from '../composables/usePermissions'
-import { useTheme } from '../composables/useTheme'
+import { THEME_BODY_COLORS, useTheme } from '../composables/useTheme'
 import DevBandLogo from '../components/base/DevBandLogo.vue'
 import { BRANDING_MAX_BYTES, DEFAULT_SERVICE_NAME } from '../api/branding'
 import type { SemanticColors } from '../theme/colorUtils'
@@ -54,10 +55,21 @@ import {
   findPalettePreset,
 } from '../theme/palettes'
 
-const SETTINGS_SECTION_IDS = ['notifications', 'telegram', 'branding', 'appearance'] as const
+const SETTINGS_SECTION_IDS = ['notifications', 'telegram', 'appearance'] as const
+const SETTINGS_SECTION_ALIASES: Record<string, SettingsSectionId> = {
+  branding: 'appearance',
+}
 
 function isSettingsSectionId(value: string | undefined): value is SettingsSectionId {
   return SETTINGS_SECTION_IDS.includes(value as SettingsSectionId)
+}
+
+function resolveSettingsSectionId(value: string | undefined): SettingsSectionId | undefined {
+  if (isSettingsSectionId(value)) return value
+  if (value && value in SETTINGS_SECTION_ALIASES) {
+    return SETTINGS_SECTION_ALIASES[value]
+  }
+  return undefined
 }
 
 const route = useRoute()
@@ -100,7 +112,7 @@ const { canTelegramSettings, canBrandingSettings } = usePermissionsState()
 const {
   serviceName: brandingServiceName,
   logoUrl: brandingLogoUrl,
-  faviconUrl: brandingFaviconUrl,
+  logoDarkUrl: brandingLogoDarkUrl,
   saveName: saveBrandingName,
   uploadAsset: uploadBrandingAssetFile,
   clearAsset: clearBrandingAssetFile,
@@ -119,13 +131,6 @@ const navItems = computed<SettingsNavItem[]>(() => {
       id: 'telegram',
       label: 'Telegram',
       icon: PaperPlaneOutline,
-    })
-  }
-  if (canBrandingSettings.value) {
-    items.push({
-      id: 'branding',
-      label: 'Брендинг',
-      icon: ImageOutline,
     })
   }
   items.push({
@@ -151,8 +156,9 @@ function toggleNav() {
 const activeSection = computed<SettingsSectionId>(() => {
   const param = route.params.section
   const raw = Array.isArray(param) ? param[0] : param
-  if (isSettingsSectionId(raw) && navItems.value.some((item) => item.id === raw)) {
-    return raw
+  const resolved = resolveSettingsSectionId(raw)
+  if (resolved && navItems.value.some((item) => item.id === resolved)) {
+    return resolved
   }
   return navItems.value[0]?.id ?? 'notifications'
 })
@@ -174,6 +180,7 @@ watch(
     const param = route.params.section
     const raw = Array.isArray(param) ? param[0] : param
     const fallback = navItems.value[0]?.id ?? 'notifications'
+    const resolved = resolveSettingsSectionId(raw)
 
     if (!raw) {
       if (route.name === 'settings') {
@@ -182,7 +189,12 @@ watch(
       return
     }
 
-    if (!isSettingsSectionId(raw) || !navItems.value.some((item) => item.id === raw)) {
+    if (resolved && raw !== resolved) {
+      void router.replace({ name: 'settings', params: { section: resolved } })
+      return
+    }
+
+    if (!resolved || !navItems.value.some((item) => item.id === resolved)) {
       void router.replace({ name: 'settings', params: { section: fallback } })
     }
   },
@@ -397,25 +409,48 @@ const dutyMentionPlaceholder = '{{.TelegramMention}}'
 
 const brandingName = ref(brandingServiceName.value)
 const brandingSaving = ref(false)
-const brandingUploading = ref<'logo' | 'favicon' | null>(null)
+const brandingUploading = ref(false)
 const brandingError = ref<string | null>(null)
 const logoInput = ref<HTMLInputElement | null>(null)
-const faviconInput = ref<HTMLInputElement | null>(null)
+const editingDarkLogo = ref(false)
 const brandingAccept = 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/x-icon,.ico,.svg,.png,.jpg,.jpeg,.gif,.webp'
 
+const editingLogoKind = computed(() => (editingDarkLogo.value ? 'logo_dark' : 'logo'))
+const editingLogoUrl = computed(() =>
+  editingDarkLogo.value ? brandingLogoDarkUrl.value : brandingLogoUrl.value,
+)
+const showEditingLogo = computed(() => !editingDarkLogo.value || Boolean(brandingLogoDarkUrl.value))
+
+let brandingNameSaveTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearBrandingNameSaveTimer() {
+  if (!brandingNameSaveTimer) return
+  clearTimeout(brandingNameSaveTimer)
+  brandingNameSaveTimer = null
+}
+
 watch(brandingServiceName, (value) => {
+  if (value === brandingName.value) return
   brandingName.value = value
 })
 
-function pickBrandingAsset(kind: 'logo' | 'favicon') {
-  if (kind === 'logo') {
-    logoInput.value?.click()
-    return
-  }
-  faviconInput.value?.click()
+watch(brandingName, (value) => {
+  if (value === brandingServiceName.value) return
+  clearBrandingNameSaveTimer()
+  brandingNameSaveTimer = setTimeout(() => {
+    brandingNameSaveTimer = null
+    void onSaveBrandingName()
+  }, 400)
+})
+
+onUnmounted(clearBrandingNameSaveTimer)
+
+function pickBrandingAsset() {
+  if (brandingUploading.value) return
+  logoInput.value?.click()
 }
 
-async function onBrandingFile(kind: 'logo' | 'favicon', event: Event) {
+async function onBrandingFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
@@ -425,19 +460,20 @@ async function onBrandingFile(kind: 'logo' | 'favicon', event: Event) {
     return
   }
 
-  brandingUploading.value = kind
+  brandingUploading.value = true
   brandingError.value = null
   try {
-    await uploadBrandingAssetFile(kind, file)
+    await uploadBrandingAssetFile(editingLogoKind.value, file)
   } catch (e) {
     brandingError.value = e instanceof Error ? e.message : 'Не удалось загрузить изображение'
   } finally {
-    brandingUploading.value = null
+    brandingUploading.value = false
   }
 }
 
 async function onSaveBrandingName() {
-  if (brandingSaving.value) return
+  clearBrandingNameSaveTimer()
+  if (brandingSaving.value || brandingName.value === brandingServiceName.value) return
   brandingSaving.value = true
   brandingError.value = null
   try {
@@ -447,6 +483,9 @@ async function onSaveBrandingName() {
   } finally {
     brandingSaving.value = false
   }
+  if (!brandingError.value && brandingName.value !== brandingServiceName.value) {
+    void onSaveBrandingName()
+  }
 }
 
 async function onResetBrandingName() {
@@ -454,10 +493,10 @@ async function onResetBrandingName() {
   await onSaveBrandingName()
 }
 
-async function onClearBrandingAsset(kind: 'logo' | 'favicon') {
+async function onClearBrandingAsset() {
   brandingError.value = null
   try {
-    await clearBrandingAssetFile(kind)
+    await clearBrandingAssetFile(editingLogoKind.value)
   } catch (e) {
     brandingError.value = e instanceof Error ? e.message : 'Не удалось сбросить изображение'
   }
@@ -668,133 +707,133 @@ async function onClearBrandingAsset(kind: 'logo' | 'favicon') {
           </n-spin>
         </div>
 
-        <div v-show="activeSection === 'branding'" class="settings-panel">
-          <n-space vertical :size="16">
-            <n-text depth="3">
-              Название сервиса, логотип и favicon применяются ко всему инстансу: вкладке браузера,
-              боковой панели и главной странице. Если ничего не задано, используется брендинг
-              DevBand.
-            </n-text>
-
-            <n-text strong>Название сервиса</n-text>
-            <n-input
-              v-model:value="brandingName"
-              maxlength="80"
-              show-count
-              placeholder="DevBand"
-            />
-            <n-space>
-              <n-button type="primary" :loading="brandingSaving" @click="onSaveBrandingName">
-                Сохранить название
-              </n-button>
-              <n-button
-                quaternary
-                :disabled="brandingName === DEFAULT_SERVICE_NAME && brandingServiceName === DEFAULT_SERVICE_NAME"
-                @click="onResetBrandingName"
-              >
-                Сбросить
-              </n-button>
-            </n-space>
-
-            <n-divider />
-
-            <n-text strong>Логотип</n-text>
-            <n-text depth="3">PNG, JPEG, GIF, WebP, SVG или ICO, до 1 МБ.</n-text>
-            <n-space align="center" :size="16">
-              <div class="branding-preview">
-                <DevBandLogo
-                  :size="48"
-                  :src="brandingLogoUrl"
-                  :name="brandingServiceName"
-                  class="branding-preview__mark"
-                />
-              </div>
-              <n-space>
-                <n-button :loading="brandingUploading === 'logo'" @click="pickBrandingAsset('logo')">
-                  Загрузить
-                </n-button>
-                <n-button
-                  quaternary
-                  :disabled="!brandingLogoUrl"
-                  @click="onClearBrandingAsset('logo')"
-                >
-                  Сбросить
-                </n-button>
-              </n-space>
-            </n-space>
-            <input
-              ref="logoInput"
-              type="file"
-              :accept="brandingAccept"
-              hidden
-              @change="(event) => onBrandingFile('logo', event)"
-            />
-
-            <n-divider />
-
-            <n-text strong>Favicon</n-text>
-            <n-text depth="3">Отображается на вкладке браузера. PNG, JPEG, GIF, WebP, SVG или ICO, до 1 МБ.</n-text>
-            <n-space align="center" :size="16">
-              <div class="branding-preview branding-preview--favicon">
-                <img
-                  v-if="brandingFaviconUrl"
-                  :src="brandingFaviconUrl"
-                  alt="Favicon"
-                  width="32"
-                  height="32"
-                />
-                <img v-else src="/favicon.svg" alt="Favicon" width="32" height="32" />
-              </div>
-              <n-space>
-                <n-button
-                  :loading="brandingUploading === 'favicon'"
-                  @click="pickBrandingAsset('favicon')"
-                >
-                  Загрузить
-                </n-button>
-                <n-button
-                  quaternary
-                  :disabled="!brandingFaviconUrl"
-                  @click="onClearBrandingAsset('favicon')"
-                >
-                  Сбросить
-                </n-button>
-              </n-space>
-            </n-space>
-            <input
-              ref="faviconInput"
-              type="file"
-              :accept="brandingAccept"
-              hidden
-              @change="(event) => onBrandingFile('favicon', event)"
-            />
-
-            <n-alert v-if="brandingError" type="error" :bordered="false">
-              {{ brandingError }}
-            </n-alert>
-          </n-space>
-        </div>
-
         <div v-show="activeSection === 'appearance'" class="settings-panel">
           <n-space vertical :size="16">
-            <n-text depth="3">
-              Настройки сохраняются в браузере и применяются только для текущего пользователя на этом
-              устройстве.
-            </n-text>
+            <template v-if="canBrandingSettings">
+              <n-text strong>Название сервиса</n-text>
+              <n-text depth="3">
+                Название сервиса и логотип применяются ко всему инстансу: вкладке браузера, боковой
+                панели и главной странице. Логотип также используется как favicon. Если ничего не
+                задано, используется брендинг DevBand.
+              </n-text> 
+
+              <div class="settings-control-row">
+                <n-input
+                  v-model:value="brandingName"
+                  maxlength="80"
+                  show-count
+                  placeholder="DevBand"
+                  class="settings-control-row__field"
+                  @blur="onSaveBrandingName"
+                />
+                <div class="settings-icon-actions">
+                  <n-button
+                    class="settings-icon-btn"
+                    circle
+                    quaternary
+                    :disabled="brandingName === DEFAULT_SERVICE_NAME && brandingServiceName === DEFAULT_SERVICE_NAME"
+                    aria-label="Сбросить название"
+                    title="Сбросить"
+                    @click="onResetBrandingName"
+                  >
+                    <template #icon>
+                      <n-icon :size="20"><RefreshOutline /></n-icon>
+                    </template>
+                  </n-button>
+                </div>
+              </div>
+
+              <n-divider />
+
+              <n-text strong>Логотип</n-text>
+              <n-text depth="3">
+                PNG, JPEG, GIF, WebP, SVG или ICO, до 1 МБ. Также отображается на вкладке браузера.
+                Для тёмной темы можно задать отдельный логотип; если его нет, используется светлый
+                или брендинг DevBand.
+              </n-text>
+              <div class="settings-logo-row">
+                <div
+                  class="branding-preview"
+                  :class="{
+                    'branding-preview--dark': editingDarkLogo,
+                    'branding-preview--busy': brandingUploading,
+                  }"
+                  role="button"
+                  tabindex="0"
+                  aria-label="Загрузить логотип"
+                  title="Загрузить"
+                  @click="pickBrandingAsset"
+                  @keydown.enter.prevent="pickBrandingAsset"
+                  @keydown.space.prevent="pickBrandingAsset"
+                >
+                  <DevBandLogo
+                    v-if="showEditingLogo"
+                    :size="48"
+                    :src="editingLogoUrl"
+                    :name="brandingServiceName"
+                    class="branding-preview__mark"
+                  />
+                  <span class="branding-preview__upload" aria-hidden="true">
+                    <n-icon :size="22"><CloudUploadOutline /></n-icon>
+                  </span>
+                </div>
+                <div class="settings-icon-actions">
+                  <div class="settings-theme-toggle">
+                    <n-icon :depth="editingDarkLogo ? 3 : 1" :size="20">
+                      <SunnyOutline />
+                    </n-icon>
+                    <n-switch v-model:value="editingDarkLogo" size="large" />
+                    <n-icon :depth="editingDarkLogo ? 1 : 3" :size="20">
+                      <MoonOutline />
+                    </n-icon>
+                  </div>
+                  <n-button
+                    class="settings-icon-btn"
+                    circle
+                    quaternary
+                    :disabled="!editingLogoUrl"
+                    aria-label="Сбросить логотип"
+                    title="Сбросить"
+                    @click="onClearBrandingAsset"
+                  >
+                    <template #icon>
+                      <n-icon :size="20"><RefreshOutline /></n-icon>
+                    </template>
+                  </n-button>
+                </div>
+              </div>
+              <input
+                ref="logoInput"
+                type="file"
+                :accept="brandingAccept"
+                hidden
+                @change="onBrandingFile"
+              />
+
+              <n-alert v-if="brandingError" type="error" :bordered="false">
+                {{ brandingError }}
+              </n-alert>
+
+              <n-divider />
+            </template>
 
             <n-text strong>Тема</n-text>
+            <n-text depth="3">
+              Тема и палитра сохраняются в браузере и применяются только для текущего пользователя
+              на этом устройстве.
+            </n-text>
 
-            <n-space align="center" :size="12">
-              <n-icon :depth="isDark ? 3 : 1" size="20">
+            <div class="settings-theme-toggle">
+              <n-icon :depth="isDark ? 3 : 1" :size="20">
                 <SunnyOutline />
               </n-icon>
               <n-text :depth="isDark ? 3 : 1">Светлая</n-text>
               <n-switch v-model:value="isDark" size="large" />
               <n-text :depth="isDark ? 1 : 3">Тёмная</n-text>
-              <n-icon :depth="isDark ? 1 : 3" size="20">
+              <n-icon :depth="isDark ? 1 : 3" :size="20">
                 <MoonOutline />
               </n-icon>
-            </n-space>
+            </div>
 
             <n-divider />
 
@@ -840,17 +879,22 @@ async function onClearBrandingAsset(kind: 'logo' | 'favicon') {
 
             <n-divider />
 
-            <n-space justify="space-between" align="center">
+            <div class="settings-section-heading">
               <n-text strong>Основные цвета интерфейса</n-text>
               <n-button
                 v-if="paletteId !== DEFAULT_PALETTE_ID"
+                class="settings-icon-btn"
+                circle
                 quaternary
-                size="small"
+                aria-label="Сбросить палитру"
+                title="Сбросить"
                 @click="resetPalette"
               >
-                Сбросить
+                <template #icon>
+                  <n-icon :size="20"><RefreshOutline /></n-icon>
+                </template>
               </n-button>
-            </n-space>
+            </div>
 
             <div class="color-fields">
               <div v-for="field in SEMANTIC_COLOR_FIELDS" :key="field.key" class="color-field">
@@ -920,7 +964,7 @@ async function onClearBrandingAsset(kind: 'logo' | 'favicon') {
 }
 
 .settings-shell__nav {
-  width: 280px;
+  width: 230px;
   flex-shrink: 0;
   position: sticky;
   top: var(--page-header-height, 4rem);
@@ -942,7 +986,7 @@ async function onClearBrandingAsset(kind: 'logo' | 'favicon') {
 }
 
 .settings-shell__nav-inner {
-  width: 280px;
+  width: 230px;
   padding: 8px 12px 24px;
   box-sizing: border-box;
 }
@@ -1002,24 +1046,127 @@ async function onClearBrandingAsset(kind: 'logo' | 'favicon') {
   font-size: 13px;
 }
 
+.settings-control-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 720px;
+}
+
+.settings-control-row__field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.settings-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: nowrap;
+}
+
+.settings-icon-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.settings-icon-btn {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.settings-icon-btn :deep(.n-button__state-border),
+.settings-icon-btn :deep(.n-button__border),
+.settings-icon-btn :deep(.n-base-wave) {
+  border-radius: 50%;
+}
+
+.settings-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settings-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  line-height: 1;
+}
+
+.settings-theme-toggle :deep(.n-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-theme-toggle :deep(.n-text) {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
 .branding-preview {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 64px;
   height: 64px;
-  border: 1px solid var(--n-border-color, var(--border));
+  border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 8px;
-  background: var(--n-color, var(--card));
+  background: v-bind('THEME_BODY_COLORS.light');
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
-.branding-preview--favicon {
-  width: 48px;
-  height: 48px;
+.branding-preview:focus-visible {
+  outline: 2px solid var(--n-primary-color);
+  outline-offset: 2px;
+}
+
+.branding-preview--dark {
+  background: v-bind('THEME_BODY_COLORS.dark');
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.branding-preview--busy {
+  pointer-events: none;
 }
 
 .branding-preview__mark {
   color: var(--n-primary-color);
+}
+
+.branding-preview__upload {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.branding-preview:hover .branding-preview__upload,
+.branding-preview:focus-visible .branding-preview__upload,
+.branding-preview--busy .branding-preview__upload {
+  opacity: 1;
 }
 
 .palette-grid {
@@ -1101,6 +1248,11 @@ async function onClearBrandingAsset(kind: 'logo' | 'favicon') {
 
   .palette-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings-control-row,
+  .settings-logo-row {
+    flex-wrap: wrap;
   }
 
   .color-field {

@@ -1,4 +1,4 @@
-import { inject, ref } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import {
   DEFAULT_FAVICON_HREF,
   DEFAULT_SERVICE_NAME,
@@ -7,13 +7,15 @@ import {
   updateBrandingName,
   uploadBrandingAsset,
   type Branding,
+  type BrandingAssetKind,
 } from '../api/branding'
+import { useTheme } from './useTheme'
 
 export { DEFAULT_FAVICON_HREF, DEFAULT_SERVICE_NAME }
 
 export type BrandingState = ReturnType<typeof useBranding>
 
-export function applyDocumentBranding(name: string, faviconUrl: string | null) {
+export function applyDocumentBranding(name: string, logoUrl: string | null) {
   if (typeof document === 'undefined') return
 
   document.title = name
@@ -30,9 +32,9 @@ export function applyDocumentBranding(name: string, faviconUrl: string | null) {
     document.head.appendChild(icon)
   }
 
-  if (faviconUrl) {
+  if (logoUrl) {
     icon.removeAttribute('type')
-    icon.href = faviconUrl
+    icon.href = logoUrl
     return
   }
 
@@ -41,18 +43,33 @@ export function applyDocumentBranding(name: string, faviconUrl: string | null) {
 }
 
 export function useBranding() {
+  const { themeMode } = useTheme()
   const serviceName = ref(DEFAULT_SERVICE_NAME)
   const logoUrl = ref<string | null>(null)
-  const faviconUrl = ref<string | null>(null)
+  const logoDarkUrl = ref<string | null>(null)
   const loaded = ref(false)
   const error = ref<string | null>(null)
+
+  const activeLogoUrl = computed(() => {
+    if (themeMode.value === 'dark' && logoDarkUrl.value) {
+      return logoDarkUrl.value
+    }
+    return logoUrl.value
+  })
 
   function apply(payload: Branding) {
     serviceName.value = payload.service_name || DEFAULT_SERVICE_NAME
     logoUrl.value = payload.logo_url
-    faviconUrl.value = payload.favicon_url
-    applyDocumentBranding(serviceName.value, faviconUrl.value)
+    logoDarkUrl.value = payload.logo_dark_url
   }
+
+  watch(
+    [serviceName, activeLogoUrl],
+    ([name, url]) => {
+      applyDocumentBranding(name, url)
+    },
+    { immediate: true },
+  )
 
   async function refresh() {
     try {
@@ -60,7 +77,6 @@ export function useBranding() {
       error.value = null
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Не удалось загрузить брендинг'
-      applyDocumentBranding(serviceName.value, faviconUrl.value)
     } finally {
       loaded.value = true
     }
@@ -72,13 +88,13 @@ export function useBranding() {
     return saved
   }
 
-  async function uploadAsset(kind: 'logo' | 'favicon', file: File) {
+  async function uploadAsset(kind: BrandingAssetKind, file: File) {
     const saved = await uploadBrandingAsset(kind, file)
     apply(saved)
     return saved
   }
 
-  async function clearAsset(kind: 'logo' | 'favicon') {
+  async function clearAsset(kind: BrandingAssetKind) {
     const saved = await clearBrandingAsset(kind)
     apply(saved)
     return saved
@@ -87,7 +103,8 @@ export function useBranding() {
   return {
     serviceName,
     logoUrl,
-    faviconUrl,
+    logoDarkUrl,
+    activeLogoUrl,
     loaded,
     error,
     refresh,

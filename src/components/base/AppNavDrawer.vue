@@ -14,7 +14,7 @@ import { useBrandingState } from '../../composables/useBranding'
 import DevBandLogo from './DevBandLogo.vue'
 
 const showLogin = needsLogin()
-const { serviceName, logoUrl } = useBrandingState()
+const { serviceName, activeLogoUrl } = useBrandingState()
 
 const show = defineModel<boolean>('show', { default: false })
 
@@ -59,7 +59,7 @@ function onLogin() {
     >
       <template #header>
         <div class="nav-drawer__brand">
-          <DevBandLogo :size="28" :src="logoUrl" :name="serviceName" class="nav-drawer__logo" />
+          <DevBandLogo :size="28" :src="activeLogoUrl" :name="serviceName" class="nav-drawer__logo" />
           <span>{{ serviceName }}</span>
         </div>
       </template>

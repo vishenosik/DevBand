@@ -4,14 +4,14 @@ import PageLayout from '../components/base/PageLayout.vue'
 import DevBandLogo from '../components/base/DevBandLogo.vue'
 import { useBrandingState } from '../composables/useBranding'
 
-const { serviceName, logoUrl } = useBrandingState()
+const { serviceName, activeLogoUrl } = useBrandingState()
 </script>
 
 <template>
   <PageLayout>
     <template #header>
       <n-space align="center" :size="16">
-        <DevBandLogo :size="40" :src="logoUrl" :name="serviceName" class="home-logo" />
+        <DevBandLogo :size="40" :src="activeLogoUrl" :name="serviceName" class="home-logo" />
         <n-h1 style="margin: 0">{{ serviceName }}</n-h1>
       </n-space>
     </template>
