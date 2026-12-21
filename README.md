@@ -13,6 +13,8 @@ task dev
 
 Set `VITE_API_GATEWAY_URL` in `.env` to point the Vite dev proxy at the API gateway (default: `http://localhost:8080`).
 
+Login settings come from `GET /api/service/auth` on the gateway (`AUTH_PROVIDER`, currently `keycloak`). The SPA does not take Keycloak env vars. Empty `provider` / `KEYCLOAK_URL` turns login off.
+
 ## Self-host with Docker
 
 The frontend is served by nginx inside a Docker container on port **8080**. API and WebSocket requests are proxied to the API gateway using `API_GATEWAY_URL`.
