@@ -56,34 +56,36 @@ watch(
     class="app-root"
     :class="{ 'app-root--chat-first': useChatFirstShell }"
   >
-    <template v-if="useChatFirstShell">
-      <div class="app-shell app-shell--chat-first" :class="{ 'app-shell--chat': fillMain }">
-        <main class="app-main app-main--chat-first">
-          <div class="app-main__inner">
+    <n-message-provider>
+      <template v-if="useChatFirstShell">
+        <div class="app-shell app-shell--chat-first" :class="{ 'app-shell--chat': fillMain }">
+          <main class="app-main app-main--chat-first">
+            <div class="app-main__inner">
+              <RouterView />
+            </div>
+          </main>
+        </div>
+
+        <AppNavDrawer v-model:show="navOpen" />
+      </template>
+
+      <n-layout
+        v-else
+        has-sider
+        class="app-shell"
+      >
+        <AppSidebar />
+        <n-layout-content
+          class="app-main"
+          :native-scrollbar="false"
+          content-style="padding: 0; box-sizing: border-box;"
+        >
+          <div class="app-main__inner" :class="{ 'app-main__inner--chat': fillMain }">
             <RouterView />
           </div>
-        </main>
-      </div>
-
-      <AppNavDrawer v-model:show="navOpen" />
-    </template>
-
-    <n-layout
-      v-else
-      has-sider
-      class="app-shell"
-    >
-      <AppSidebar />
-      <n-layout-content
-        class="app-main"
-        :native-scrollbar="false"
-        content-style="padding: 0; box-sizing: border-box;"
-      >
-        <div class="app-main__inner" :class="{ 'app-main__inner--chat': fillMain }">
-          <RouterView />
-        </div>
-      </n-layout-content>
-    </n-layout>
+        </n-layout-content>
+      </n-layout>
+    </n-message-provider>
   </n-config-provider>
 </template>
 
