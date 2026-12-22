@@ -557,8 +557,8 @@ function onSelect(key: string | number) {
           :title="group.label"
         >
           <template #icon>
-            <span v-if="group.key === 'marks'" class="wiki-editor-toolbar__aa">Aa</span>
-            <span v-if="group.key === 'text_styles'" class="wiki-editor-toolbar__aa">B</span>
+            <span v-if="group.key === 'marks'" class="wiki.editor-toolbar__aa">Aa</span>
+            <span v-if="group.key === 'text_styles'" class="wiki.editor-toolbar__aa">B</span>
             <n-icon v-else :size="20">
               <component :is="group.icon" />
             </n-icon>
@@ -588,7 +588,7 @@ function onSelect(key: string | number) {
 </template>
 
 <style scoped>
-.wiki-editor-toolbar__aa {
+.wiki.editor-toolbar__aa {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.04em;

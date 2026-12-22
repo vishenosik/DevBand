@@ -1,4 +1,4 @@
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import {
   clearDuty as clearDutyRequest,
   clearDutyWeek as clearDutyWeekRequest,
@@ -244,10 +244,6 @@ export function useDuty() {
     await refreshToday()
     return result.day
   }
-
-  onMounted(() => {
-    void refresh()
-  })
 
   return {
     members,
