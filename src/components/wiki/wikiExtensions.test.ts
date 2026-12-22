@@ -1,5 +1,6 @@
 import { Editor } from '@tiptap/core'
 import type { JSONContent } from '@tiptap/core'
+import { columnResizingPluginKey } from '@tiptap/pm/tables'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createWikiEditorExtensions } from './wikiExtensions'
 
@@ -235,5 +236,34 @@ describe('wiki image resize handles', () => {
     expect(root.querySelector('[data-resize-handle="right"]')).toBeTruthy()
     expect(root.querySelector('[data-resize-handle="bottom"]')).toBeTruthy()
     root.remove()
+  })
+})
+
+describe('wiki table editing', () => {
+  it('registers column resizing when the editor starts in reader mode', () => {
+    const editor = new Editor({
+      extensions: createWikiEditorExtensions({ mediaDropZone: false }),
+      editable: false,
+    })
+    editors.push(editor)
+
+    expect(columnResizingPluginKey.getState(editor.state)).toBeDefined()
+
+    editor.setEditable(true)
+    expect(columnResizingPluginKey.getState(editor.state)).toBeDefined()
+  })
+
+  it('lets cells be edited after switching from reader to edit mode', () => {
+    const editor = new Editor({
+      extensions: createWikiEditorExtensions({ mediaDropZone: false }),
+      editable: false,
+    })
+    editors.push(editor)
+    editor.setEditable(true)
+
+    expect(editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true })).toBe(true)
+    expect(editor.isActive('table')).toBe(true)
+    expect(editor.commands.insertContent('cell text')).toBe(true)
+    expect(editor.getText()).toContain('cell text')
   })
 })

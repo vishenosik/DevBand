@@ -413,11 +413,13 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
   cursor: pointer;
 }
 
-.wiki.editor--reader :deep(.tiptap .column-resize-handle) {
+.wiki.editor--reader :deep(.tiptap .column-resize-handle),
+.wiki-editor__body :deep(.tiptap[contenteditable='false'] .column-resize-handle) {
   display: none;
 }
 
-.wiki.editor--reader :deep(.tiptap.resize-cursor) {
+.wiki.editor--reader :deep(.tiptap.resize-cursor),
+.wiki-editor__body :deep(.tiptap[contenteditable='false'].resize-cursor) {
   cursor: default;
 }
 
