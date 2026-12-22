@@ -2,6 +2,7 @@ import { nextTick } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NConfigProvider, NMessageProvider } from 'naive-ui'
+import { i18n } from '@/i18n'
 import type { WikiDocument } from '../../types/wiki'
 import { WIKI_EDITOR_TOOLBAR_HOST_ID } from '../../types/wiki'
 import { WIKI_CODE_COPIED_MESSAGE } from '../../utils/wikiCodeCopy'
@@ -50,7 +51,7 @@ function mountEditor() {
         </n-config-provider>
       `,
     },
-    { attachTo: document.body },
+    { attachTo: document.body, global: { plugins: [i18n] } },
   )
 }
 
@@ -121,7 +122,7 @@ describe('WikiEditor code copy', () => {
           </n-config-provider>
         `,
       },
-      { attachTo: document.body },
+      { attachTo: document.body, global: { plugins: [i18n] } },
     )
     await flushPromises()
     await nextTick()
