@@ -10,8 +10,9 @@ import {
   SettingsOutline,
 } from '@vicons/ionicons5'
 
-import { login, needsLogin } from '../../auth/keycloak'
+import { login, needsLogin } from '../../auth'
 import { useBrandingState } from '../../composables/useBranding'
+import { usePermissionsState } from '../../composables/usePermissions'
 import DevBandLogo from './DevBandLogo.vue'
 
 const showLogin = needsLogin()

@@ -41,7 +41,7 @@ import {
   type TelegramBot,
   type TelegramChat,
 } from '../api/telegram'
-import { isAuthEnabled, isAuthenticated } from '../auth/keycloak'
+import { isAuthEnabled, isAuthenticated, logout } from '../auth'
 import { useBrandingState } from '../composables/useBranding'
 import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePermissionsState } from '../composables/usePermissions'
