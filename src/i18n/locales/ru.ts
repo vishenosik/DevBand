@@ -375,6 +375,8 @@ const ru: LocaleMessages<typeof en> = {
     paragraph: 'Текст',
     code: 'Код',
     divider: 'Разделитель',
+    spoiler: 'Спойлер',
+    removeSpoiler: 'Убрать спойлер',
     bold: 'Жирный',
     italic: 'Курсив',
     strike: 'Зачёркнутый',

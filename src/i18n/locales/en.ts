@@ -375,6 +375,8 @@ const en = {
     paragraph: 'Paragraph',
     code: 'Code',
     divider: 'Divider',
+    spoiler: 'Spoiler',
+    removeSpoiler: 'Remove spoiler',
     bold: 'Bold',
     italic: 'Italic',
     strike: 'Strikethrough',
