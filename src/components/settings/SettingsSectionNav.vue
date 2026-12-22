@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 
-export type SettingsSectionId = 'notifications' | 'telegram' | 'appearance'
+export type SettingsSectionId = 'notifications' | 'telegram' | 'appearance' | 'account'
 
 export interface SettingsNavItem {
   id: SettingsSectionId
