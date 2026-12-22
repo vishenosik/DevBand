@@ -23,7 +23,6 @@ certs/
 # Agents
 .agents/
 .claude/
-.cursor/
 
 # Taskfile
 .task/

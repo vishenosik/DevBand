@@ -1,3 +1,4 @@
+import { apiHeaders } from './http'
 import { MEDIA_MAX_BYTES, type MediaKind, type MediaUpload } from '../types/media'
 
 export type { MediaKind, MediaUpload }
@@ -17,7 +18,11 @@ export async function uploadMedia(file: File, kind: MediaKind): Promise<MediaUpl
 
   const body = new FormData()
   body.append('file', file, file.name)
-  const res = await fetch(`/api/media/${kind}`, { method: 'POST', body })
+  const res = await fetch(`/api/media/${kind}`, {
+    method: 'POST',
+    headers: await apiHeaders(),
+    body,
+  })
   if (!res.ok) {
     throw new Error(await readError(res))
   }
