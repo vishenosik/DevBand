@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { onClickOutside, useEventListener } from '@vueuse/core'
-import { dateRuRU, ruRU, useThemeVars } from 'naive-ui'
+import { useThemeVars } from 'naive-ui'
+import { fallbackError } from '../i18n'
+import { collatorLocale, dateTimePickerFormat } from '../i18n/dates'
 import {
   ChevronDownOutline,
   ChevronForwardOutline,
@@ -20,7 +23,7 @@ import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePermissionsState } from '../composables/usePermissions'
 import { usePwaMode } from '../composables/usePwaMode'
 import {
-  RANGE_SHORTCUTS,
+  RANGE_SHORTCUT_FNS,
   defaultRange,
   isDateDisabled,
   useAvailabilityChartSettings,
@@ -35,6 +38,16 @@ import { formatDate } from '../utils/formatDate'
 const ALL_STANDS = 'all'
 const UNGROUPED_SCOPE = 'ungrouped'
 
+const { t, locale } = useI18n()
+const rangeShortcuts = computed(() => ({
+  [t('health.range.lastHour')]: RANGE_SHORTCUT_FNS.lastHour,
+  [t('health.range.last24Hours')]: RANGE_SHORTCUT_FNS.last24Hours,
+  [t('health.range.last7Days')]: RANGE_SHORTCUT_FNS.last7Days,
+}))
+const pickerFormat = computed(() => {
+  void locale.value
+  return dateTimePickerFormat()
+})
 const route = useRoute()
 const router = useRouter()
 const { services, loading, refresh: refreshServices } =
@@ -69,11 +82,11 @@ const { mode: chartMode, range: chartRange, setMode: setChartMode, setRange: set
 const expandedKeys = ref<string[]>([])
 const initializedKeys = new Set<string>()
 
-const sortOptions = [
-  { label: 'По имени', value: 'name' },
-  { label: 'Активные сначала', value: 'active-first' },
-  { label: 'Неактивные сначала', value: 'inactive-first' },
-]
+const sortOptions = computed(() => [
+  { label: t('health.sortByName'), value: 'name' },
+  { label: t('health.activeFirst'), value: 'active-first' },
+  { label: t('health.inactiveFirst'), value: 'inactive-first' },
+])
 
 const statusOrder: Record<ServiceStatus, number> = {
   HEALTHY: 0,
@@ -116,16 +129,16 @@ function onStandFilter(value: string | number | null) {
 
 const standOptions = computed(() => {
   const options = [
-    { label: 'Все группы', value: ALL_STANDS },
+    { label: t('health.allGroups'), value: ALL_STANDS },
     ...[...groups.value]
-      .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+      .sort((a, b) => a.name.localeCompare(b.name, collatorLocale()))
       .map((group) => ({
         label: group.name,
         value: group.id,
       })),
   ]
   if (services.value.some((svc) => !svc.group_id)) {
-    options.push({ label: 'Без группы', value: UNGROUPED_SCOPE })
+    options.push({ label: t('health.ungrouped'), value: UNGROUPED_SCOPE })
   }
   return options
 })
@@ -136,7 +149,7 @@ function serviceStatus(service: ServiceListItem): ServiceStatus {
 }
 
 function compareByName(a: ServiceListItem, b: ServiceListItem) {
-  return a.name.localeCompare(b.name, 'ru')
+  return a.name.localeCompare(b.name, collatorLocale())
 }
 
 function sortServices(list: ServiceListItem[]) {
@@ -224,7 +237,7 @@ const groupedSections = computed<ServiceGroupSection[]>(() => {
   const sections: ServiceGroupSection[] = []
   const knownIds = new Set<string>()
 
-  for (const group of [...groups.value].sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+  for (const group of [...groups.value].sort((a, b) => a.name.localeCompare(b.name, collatorLocale()))) {
     knownIds.add(group.id)
     const list = grouped.get(group.id)
     if (!list?.length) continue
@@ -242,13 +255,13 @@ const groupedSections = computed<ServiceGroupSection[]>(() => {
     .sort((a, b) => {
       const nameA = a[1][0]?.group?.name ?? a[0]
       const nameB = b[1][0]?.group?.name ?? b[0]
-      return nameA.localeCompare(nameB, 'ru')
+      return nameA.localeCompare(nameB, collatorLocale())
     })
 
   for (const [id, list] of leftover) {
     sections.push({
       key: id,
-      name: list[0]?.group?.name ?? 'Группа',
+      name: list[0]?.group?.name ?? t('health.groupFallback'),
       description: groupDescription(list[0]?.group?.description),
       services: sortServices(list),
       ...countStatuses(list),
@@ -260,7 +273,7 @@ const groupedSections = computed<ServiceGroupSection[]>(() => {
     !searchQuery.value.trim()
   ) {
     const listedKeys = new Set(sections.map((section) => section.key))
-    for (const group of [...groups.value].sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+    for (const group of [...groups.value].sort((a, b) => a.name.localeCompare(b.name, collatorLocale()))) {
       if (listedKeys.has(group.id)) continue
       sections.push({
         key: group.id,
@@ -277,7 +290,7 @@ const groupedSections = computed<ServiceGroupSection[]>(() => {
   if (ungrouped.length) {
     sections.push({
       key: UNGROUPED_SCOPE,
-      name: 'Без группы',
+      name: t('health.ungrouped'),
       description: null,
       services: sortServices(ungrouped),
       ...countStatuses(ungrouped),
@@ -352,12 +365,7 @@ function toggleAllGroups() {
 }
 
 function serviceCountLabel(count: number) {
-  const abs = Math.abs(count) % 100
-  const digit = abs % 10
-  if (abs > 10 && abs < 20) return `${count} сервисов`
-  if (digit === 1) return `${count} сервис`
-  if (digit > 1 && digit < 5) return `${count} сервиса`
-  return `${count} сервисов`
+  return t('health.serviceCount', count)
 }
 
 function statusTagType(status: ServiceStatus): 'success' | 'error' | 'warning' | 'default' {
@@ -368,10 +376,10 @@ function statusTagType(status: ServiceStatus): 'success' | 'error' | 'warning' |
 }
 
 function statusLabel(status: ServiceStatus) {
-  if (status === 'HEALTHY') return 'Активен'
-  if (status === 'DOWN') return 'Недоступен'
-  if (status === 'DEGRADED') return 'Деградация'
-  return 'Неизвестно'
+  if (status === 'HEALTHY') return t('status.healthy')
+  if (status === 'DOWN') return t('status.down')
+  if (status === 'DEGRADED') return t('status.degraded')
+  return t('status.unknown')
 }
 
 function openService(service: ServiceListItem) {
@@ -453,7 +461,7 @@ async function onConfirmGroupDelete() {
     }
     await refreshServices()
   } catch (e) {
-    groupActionError.value = e instanceof Error ? e.message : 'Ошибка удаления группы'
+    groupActionError.value = fallbackError(e, 'health.groupDeleteError')
   } finally {
     deletingGroupId.value = null
   }
@@ -574,15 +582,15 @@ useEventListener(window, 'resize', () => {
   <AccessDenied v-if="loaded && !canViewServices" />
   <PageLayout v-else>
     <template #header>
-      <n-h1 style="margin: 0">Сервисы</n-h1>
+      <n-h1 style="margin: 0">{{ $t('health.title') }}</n-h1>
     </template>
 
     <template #actions>
       <AppToolbarButton
         v-if="showGroupToolbar"
         :aria-expanded="allExpanded"
-        :aria-label="allExpanded ? 'Свернуть все' : 'Развернуть все'"
-        :title="allExpanded ? 'Свернуть все' : 'Развернуть все'"
+        :aria-label="allExpanded ? $t('health.collapseAll') : $t('health.expandAll')"
+        :title="allExpanded ? $t('health.collapseAll') : $t('health.expandAll')"
         @click="toggleAllGroups"
       >
         <template #icon>
@@ -599,8 +607,8 @@ useEventListener(window, 'resize', () => {
           :type="filtersOpen ? 'primary' : 'default'"
           :aria-expanded="filtersOpen"
           aria-controls="service-filters"
-          :aria-label="activeFilterCount > 0 ? `Фильтры (${activeFilterCount})` : 'Фильтры'"
-          title="Фильтры"
+          :aria-label="activeFilterCount > 0 ? $t('health.filtersWithCount', { count: activeFilterCount }) : $t('health.filters')"
+          :title="$t('health.filters')"
           @click="toggleFilters"
         >
           <template #icon>
@@ -621,8 +629,8 @@ useEventListener(window, 'resize', () => {
       </div>
       <AppToolbarButton
         v-if="showMutatingActions"
-        aria-label="Новая группа"
-        title="Новая группа"
+        :aria-label="$t('health.newGroup')"
+        :title="$t('health.newGroup')"
         @click="openGroupCreate"
       >
         <template #icon>
@@ -631,8 +639,8 @@ useEventListener(window, 'resize', () => {
       </AppToolbarButton>
       <AppToolbarButton
         v-if="showMutatingActions"
-        aria-label="Новый сервис"
-        title="Новый сервис"
+        :aria-label="$t('health.newService')"
+        :title="$t('health.newService')"
         @click="openCreatePage"
       >
         <template #icon>
@@ -648,13 +656,13 @@ useEventListener(window, 'resize', () => {
         ref="filtersPanelRef"
         class="service-filters"
         role="dialog"
-        aria-label="Фильтры"
+        :aria-label="$t('health.filters')"
         :style="filtersPanelStyle"
       >
         <n-input
           v-model:value="searchQuery"
           type="text"
-          placeholder="Название или описание"
+          :placeholder="$t('health.searchPlaceholder')"
           clearable
           class="service-filters__search"
         />
@@ -671,46 +679,41 @@ useEventListener(window, 'resize', () => {
             class="service-filters__sort"
           />
         </div>
-        <n-config-provider
-          v-if="hasServices"
-          :locale="ruRU"
-          :date-locale="dateRuRU"
-          class="service-filters__range"
-        >
+        <div v-if="hasServices" class="service-filters__range">
           <n-date-picker
             :value="chartRange"
             type="datetimerange"
-            format="dd.MM.yyyy HH:mm"
+            :format="pickerFormat"
             input-readonly
             :clearable="false"
-            :shortcuts="RANGE_SHORTCUTS"
+            :shortcuts="rangeShortcuts"
             :is-date-disabled="isDateDisabled"
             class="service-filters__range-picker"
             @update:value="onChartRangeUpdate"
           />
-        </n-config-provider>
+        </div>
         <n-radio-group
           v-if="hasServices"
           :value="chartMode"
           class="service-filters__mode"
           @update:value="setChartMode"
         >
-          <n-radio-button value="uptime">Доступность, %</n-radio-button>
-          <n-radio-button value="latency">Задержка, мс</n-radio-button>
+          <n-radio-button value="uptime">{{ $t('health.uptime') }}</n-radio-button>
+          <n-radio-button value="latency">{{ $t('health.latency') }}</n-radio-button>
         </n-radio-group>
         <div class="service-filters__footer">
           <n-button :disabled="activeFilterCount === 0" @click="resetFilters">
             <template #icon>
               <n-icon><RefreshOutline /></n-icon>
             </template>
-            Сбросить
+            {{ $t('common.reset') }}
           </n-button>
         </div>
       </div>
     </Teleport>
 
     <n-spin v-if="loading && !hasServices" style="width: 100%; padding: 48px 0">
-      <template #description>Загрузка сервисов…</template>
+      <template #description>{{ $t('health.loading') }}</template>
     </n-spin>
 
     <template v-else>
@@ -756,13 +759,13 @@ useEventListener(window, 'resize', () => {
             </span>
             <span class="service-group__stats">
               <n-tag v-if="section.healthyCount" type="success" size="small">
-                Активно: {{ section.healthyCount }}
+                {{ $t('health.activeCount', { count: section.healthyCount }) }}
               </n-tag>
               <n-tag v-if="section.degradedCount" type="warning" size="small">
-                Деградация: {{ section.degradedCount }}
+                {{ $t('health.degradedCount', { count: section.degradedCount }) }}
               </n-tag>
               <n-tag v-if="section.downCount" type="error" size="small">
-                Ошибка: {{ section.downCount }}
+                {{ $t('health.downCount', { count: section.downCount }) }}
               </n-tag>
             </span>
             <n-space
@@ -774,8 +777,8 @@ useEventListener(window, 'resize', () => {
               <n-button
                 circle
                 size="small"
-                :aria-label="`Изменить группу ${section.name}`"
-                title="Изменить"
+                :aria-label="$t('health.editGroup', { name: section.name })"
+                :title="$t('common.edit')"
                 @click="openGroupEdit(groupForSection(section.key)!, $event)"
               >
                 <template #icon>
@@ -788,8 +791,8 @@ useEventListener(window, 'resize', () => {
                 type="error"
                 ghost
                 :loading="deletingGroupId === section.key"
-                :aria-label="`Удалить группу ${section.name}`"
-                title="Удалить"
+                :aria-label="$t('health.deleteGroup', { name: section.name })"
+                :title="$t('common.delete')"
                 @click="openGroupDelete(groupForSection(section.key)!, $event)"
               >
                 <template #icon>
@@ -820,26 +823,26 @@ useEventListener(window, 'resize', () => {
                     <template #header-extra>
                       <n-space :size="8">
                         <n-tag v-if="isServiceAlertsMuted(svc)" type="warning" size="small">
-                          уведомления выключены
+                          {{ $t('status.muted') }}
                         </n-tag>
                         <n-tag :type="svc.enabled ? statusTagType(serviceStatus(svc)) : 'default'" size="small">
-                          {{ svc.enabled ? statusLabel(serviceStatus(svc)) : 'Отключён' }}
+                          {{ svc.enabled ? statusLabel(serviceStatus(svc)) : $t('status.off') }}
                         </n-tag>
                       </n-space>
                     </template>
 
-                    <n-text depth="3">Последняя проверка: {{ formatDate(svc.state?.last_check_at) }}</n-text>
+                    <n-text depth="3">{{ $t('health.lastCheck', { date: formatDate(svc.state?.last_check_at) }) }}</n-text>
                   </n-card>
                 </div>
-                <n-empty v-else description="В этой группе нет сервисов." />
+                <n-empty v-else :description="$t('health.emptyGroup')" />
               </div>
             </div>
           </div>
         </section>
       </div>
 
-      <n-empty v-else-if="hasServices" description="Ничего не найдено по заданным фильтрам." />
-      <n-empty v-else description="Нет настроенных сервисов." />
+      <n-empty v-else-if="hasServices" :description="$t('health.emptyFiltered')" />
+      <n-empty v-else :description="$t('health.empty')" />
     </template>
 
     <GroupFormModal
@@ -853,7 +856,7 @@ useEventListener(window, 'resize', () => {
     <n-modal
       :show="showDeleteGroupModal"
       preset="card"
-      title="Удаление группы"
+      :title="$t('health.deleteGroupTitle')"
       :bordered="false"
       :mask-closable="!deletingGroupId"
       :closable="!deletingGroupId"
@@ -862,16 +865,16 @@ useEventListener(window, 'resize', () => {
       @update:show="onDeleteGroupModalShowUpdate"
     >
       <n-text>
-        Удалить группу «{{ deletingGroup?.name }}»? Сервисы из неё останутся без группы.
+        {{ $t('health.deleteGroupConfirm', { name: deletingGroup?.name }) }}
       </n-text>
       <n-alert v-if="groupActionError" type="error" style="margin-top: 12px">
         {{ groupActionError }}
       </n-alert>
       <template #footer>
         <n-space justify="end">
-          <n-button :disabled="!!deletingGroupId" @click="closeGroupDelete">Отмена</n-button>
+          <n-button :disabled="!!deletingGroupId" @click="closeGroupDelete">{{ $t('common.cancel') }}</n-button>
           <n-button type="error" :loading="!!deletingGroupId" @click="onConfirmGroupDelete">
-            Удалить
+            {{ $t('common.delete') }}
           </n-button>
         </n-space>
       </template>

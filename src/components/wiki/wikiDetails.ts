@@ -1,4 +1,5 @@
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
+import { t } from '../../i18n'
 import type {
   JSONContent,
   MarkdownLexerConfiguration,
@@ -131,7 +132,7 @@ export const WikiDetails = Details.extend({
       renderToggleButton: ({ element, isOpen }) => {
         element.setAttribute(
           'aria-label',
-          isOpen ? 'Свернуть спойлер' : 'Развернуть спойлер',
+          isOpen ? t('wiki.collapseSpoiler') : t('wiki.expandSpoiler'),
         )
       },
     }

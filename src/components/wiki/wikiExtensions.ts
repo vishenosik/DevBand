@@ -14,6 +14,7 @@ import { WikiImage, WIKI_IMAGE_RESIZE } from './wikiImage'
 
 export function createWikiEditorExtensions(options?: {
   mediaDropZone?: boolean
+  placeholder?: string | (() => string)
 }): Extensions {
   const includeMediaDropZone = options?.mediaDropZone !== false
 
@@ -32,7 +33,7 @@ export function createWikiEditorExtensions(options?: {
       },
     }),
     Placeholder.configure({
-      placeholder: 'Начните писать…',
+      placeholder: options?.placeholder ?? 'Начните писать…',
     }),
     Highlight,
     TextAlign.configure({ types: ['heading', 'paragraph'] }),

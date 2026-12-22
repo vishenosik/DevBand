@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { DropdownOption } from 'naive-ui'
 import {
   AddOutline,
@@ -35,25 +36,26 @@ const emit = defineEmits<{
   deleteDocument: [id: string]
 }>()
 
+const { t } = useI18n()
 const depth = computed(() => props.depth ?? 0)
 
-const sectionMenuOptions: DropdownOption[] = [
-  { label: 'Добавить документ', key: 'add-document' },
-  { label: 'Добавить вложенный раздел', key: 'add-section' },
-  { label: 'Переименовать', key: 'rename' },
+const sectionMenuOptions = computed<DropdownOption[]>(() => [
+  { label: t('wiki.addDocument'), key: 'add-document' },
+  { label: t('wiki.addNestedSection'), key: 'add-section' },
+  { label: t('wiki.rename'), key: 'rename' },
   { type: 'divider', key: 'divider' },
   {
-    label: () => h('span', { style: 'color: var(--n-error-color)' }, 'Удалить'),
+    label: () => h('span', { style: 'color: var(--n-error-color)' }, t('common.delete')),
     key: 'delete',
   },
-]
+])
 
-const documentMenuOptions: DropdownOption[] = [
+const documentMenuOptions = computed<DropdownOption[]>(() => [
   {
-    label: () => h('span', { style: 'color: var(--n-error-color)' }, 'Удалить'),
+    label: () => h('span', { style: 'color: var(--n-error-color)' }, t('common.delete')),
     key: 'delete',
   },
-]
+])
 
 function isExpanded(id: string) {
   return props.expandedKeys.includes(id)
@@ -100,7 +102,7 @@ function onDocumentAction(documentId: string, key: string | number) {
           class="wiki-tree__chevron"
           :class="{ 'wiki-tree__chevron--hidden': !hasChildren(node) }"
           :aria-expanded="isExpanded(node.id)"
-          :aria-label="isExpanded(node.id) ? 'Свернуть раздел' : 'Развернуть раздел'"
+          :aria-label="isExpanded(node.id) ? $t('wiki.collapseSection') : $t('wiki.expandSection')"
           :disabled="!hasChildren(node)"
           @click.stop="emit('toggle', node.id)"
         >
@@ -133,7 +135,7 @@ function onDocumentAction(documentId: string, key: string | number) {
             circle
             size="tiny"
             class="wiki-tree__more"
-            aria-label="Действия раздела"
+            :aria-label="$t('wiki.sectionActions')"
             @click.stop
           >
             <template #icon>
@@ -189,7 +191,7 @@ function onDocumentAction(documentId: string, key: string | number) {
               circle
               size="tiny"
               class="wiki-tree__more"
-              aria-label="Действия документа"
+              :aria-label="$t('wiki.documentActions')"
               @click.stop
             >
               <template #icon>
@@ -208,7 +210,7 @@ function onDocumentAction(documentId: string, key: string | number) {
       @click="emit('addSection', null)"
     >
       <n-icon size="18"><AddOutline /></n-icon>
-      <span>Добавить раздел</span>
+      <span>{{ $t('wiki.addSection') }}</span>
     </button>
   </div>
 </template>

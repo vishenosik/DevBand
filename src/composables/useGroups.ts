@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { fallbackError, t } from '../i18n'
 import {
   createServiceGroup,
   deleteServiceGroup,
@@ -34,7 +35,7 @@ export function useGroups() {
       groups.value = await fetchServiceGroups()
       error.value = null
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Не удалось загрузить группы'
+      error.value = fallbackError(err, 'errors.groupsLoad')
       console.error('Failed to load service groups', err)
     } finally {
       loading.value = false
@@ -65,7 +66,7 @@ export function useGroups() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.group) {
-      throw new Error('Группа не была создана')
+      throw new Error(String(t('errors.groupNotCreated')))
     }
     upsertGroup(result.group)
     error.value = null
@@ -79,7 +80,7 @@ export function useGroups() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.group) {
-      throw new Error('Группа не была обновлена')
+      throw new Error(String(t('errors.groupNotUpdated')))
     }
     upsertGroup(result.group)
     error.value = null
@@ -92,7 +93,7 @@ export function useGroups() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.success) {
-      throw new Error('Не удалось удалить группу')
+      throw new Error(String(t('errors.groupNotDeleted')))
     }
     removeGroup(id)
     error.value = null

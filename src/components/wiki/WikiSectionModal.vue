@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { WikiSection } from '../../types/wiki'
 
 const props = withDefaults(
@@ -23,16 +24,17 @@ const emit = defineEmits<{
   submit: [title: string]
 }>()
 
+const { t } = useI18n()
 const title = ref('')
 
 const isEdit = computed(() => !!props.section)
 const formValid = computed(() => title.value.trim().length > 0)
 const modalTitle = computed(() => {
-  if (isEdit.value) return 'Переименовать раздел'
-  if (props.parentTitle) return `Вложенный раздел в «${props.parentTitle}»`
-  return 'Новый раздел'
+  if (isEdit.value) return t('wiki.renameSection')
+  if (props.parentTitle) return t('wiki.nestedSectionIn', { title: props.parentTitle })
+  return t('wiki.newSection')
 })
-const submitLabel = computed(() => (isEdit.value ? 'Сохранить' : 'Создать'))
+const submitLabel = computed(() => (isEdit.value ? t('common.save') : t('common.create')))
 
 watch(
   () => [props.show, props.section] as const,
@@ -66,10 +68,10 @@ function onSubmit() {
     @update:show="emit('update:show', $event)"
   >
     <n-form label-placement="top" @submit.prevent="onSubmit">
-      <n-form-item label="Название" required>
+      <n-form-item :label="$t('common.name')" required>
         <n-input
           v-model:value="title"
-          placeholder="Например, Регламенты"
+          :placeholder="$t('wiki.sectionTitlePlaceholder')"
           :disabled="saving"
           @keydown.enter.prevent="onSubmit"
         />
@@ -81,7 +83,7 @@ function onSubmit() {
 
     <template #footer>
       <n-space justify="end">
-        <n-button :disabled="saving" @click="close">Отмена</n-button>
+        <n-button :disabled="saving" @click="close">{{ $t('common.cancel') }}</n-button>
         <n-button type="primary" :loading="saving" :disabled="!formValid" @click="onSubmit">
           {{ submitLabel }}
         </n-button>

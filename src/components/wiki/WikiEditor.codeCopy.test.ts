@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NConfigProvider, NMessageProvider } from 'naive-ui'
 import type { WikiDocument } from '../../types/wiki'
 import { WIKI_EDITOR_TOOLBAR_HOST_ID } from '../../types/wiki'
+import { i18n } from '../../i18n'
 import { WIKI_CODE_COPIED_MESSAGE } from '../../utils/wikiCodeCopy'
 import WikiEditor from './WikiEditor.vue'
 
@@ -31,7 +32,7 @@ const documentFixture: WikiDocument = {
   },
 }
 
-function mountEditor() {
+function mountEditor(editable = false) {
   const host = document.createElement('div')
   host.id = WIKI_EDITOR_TOOLBAR_HOST_ID
   document.body.append(host)
@@ -40,17 +41,20 @@ function mountEditor() {
     {
       components: { WikiEditor, NConfigProvider, NMessageProvider },
       setup() {
-        return { documentFixture }
+        return { documentFixture, editable }
       },
       template: `
         <n-config-provider>
           <n-message-provider>
-            <WikiEditor :document="documentFixture" />
+            <WikiEditor :document="documentFixture" :editable="editable" />
           </n-message-provider>
         </n-config-provider>
       `,
     },
-    { attachTo: document.body },
+    {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    },
   )
 }
 
@@ -103,26 +107,7 @@ describe('WikiEditor code copy', () => {
   })
 
   it('does not copy while the document is being edited', async () => {
-    const host = document.createElement('div')
-    host.id = WIKI_EDITOR_TOOLBAR_HOST_ID
-    document.body.append(host)
-
-    const wrapper = mount(
-      {
-        components: { WikiEditor, NConfigProvider, NMessageProvider },
-        setup() {
-          return { documentFixture }
-        },
-        template: `
-          <n-config-provider>
-            <n-message-provider>
-              <WikiEditor :document="documentFixture" :editable="true" />
-            </n-message-provider>
-          </n-config-provider>
-        `,
-      },
-      { attachTo: document.body },
-    )
+    const wrapper = mountEditor(true)
     await flushPromises()
     await nextTick()
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-export type SettingsSectionId = 'notifications' | 'telegram' | 'appearance' | 'account'
+export type SettingsSectionId = 'notifications' | 'telegram' | 'appearance' | 'language' | 'account'
 
 export interface SettingsNavItem {
   id: SettingsSectionId
@@ -17,10 +18,12 @@ defineProps<{
 const emit = defineEmits<{
   select: [id: SettingsSectionId]
 }>()
+
+const { t } = useI18n()
 </script>
 
 <template>
-  <nav class="settings-nav" aria-label="Разделы настроек">
+  <nav class="settings-nav" :aria-label="t('settings.navAria')">
     <button
       v-for="item in items"
       :key="item.id"

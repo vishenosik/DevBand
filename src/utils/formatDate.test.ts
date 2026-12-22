@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { intlLocale } from '../i18n/dates'
 import { formatDate } from './formatDate'
 
 describe('formatDate', () => {
@@ -14,8 +15,8 @@ describe('formatDate', () => {
     expect(formatDate('0000-12-31T00:00:00Z')).toBe('—')
   })
 
-  it('formats real instants with ru-RU locale', () => {
+  it('formats real instants with the active locale', () => {
     const iso = '2024-06-15T12:00:00.000Z'
-    expect(formatDate(iso)).toBe(new Date(iso).toLocaleString('ru-RU'))
+    expect(formatDate(iso)).toBe(new Date(iso).toLocaleString(intlLocale()))
   })
 })

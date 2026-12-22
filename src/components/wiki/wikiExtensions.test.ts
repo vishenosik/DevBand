@@ -2,6 +2,7 @@ import { Editor } from '@tiptap/core'
 import type { JSONContent } from '@tiptap/core'
 import { columnResizingPluginKey } from '@tiptap/pm/tables'
 import { afterEach, describe, expect, it } from 'vitest'
+import { t } from '../../i18n'
 import { createWikiEditorExtensions } from './wikiExtensions'
 
 const editors: Editor[] = []
@@ -171,7 +172,7 @@ describe('wiki spoilers', () => {
     const details = root.querySelector('[data-type="details"]')
     const toggle = details?.querySelector('button')
     expect(details).toBeTruthy()
-    expect(toggle?.getAttribute('aria-label')).toBe('Развернуть спойлер')
+    expect(toggle?.getAttribute('aria-label')).toBe(t('wiki.expandSpoiler'))
     toggle?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(details?.classList.contains('is-open')).toBe(true)
     root.remove()

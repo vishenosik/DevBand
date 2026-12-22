@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
@@ -26,6 +27,7 @@ const menuIconPad = MENU_ROOT_INDENT + (LOGO_SIZE - MENU_ICON_SIZE) / 2
 const menuIconPadPx = `${menuIconPad}px`
 const menuRootIndentPx = `${MENU_ROOT_INDENT}px`
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
@@ -45,7 +47,7 @@ const menuOptions = computed<MenuOption[]>(() => {
   const items: MenuOption[] = []
   if (canViewWiki.value) {
     items.push({
-      label: 'Вики',
+      label: t('nav.wiki'),
       key: 'wiki',
       icon: () => h(NIcon, null, { default: () => h(BookOutline) }),
       onClick: () => {
@@ -55,7 +57,7 @@ const menuOptions = computed<MenuOption[]>(() => {
   }
   if (canViewServices.value) {
     items.push({
-      label: 'Сервисы',
+      label: t('nav.services'),
       key: 'services',
       icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
       onClick: () => {
@@ -65,7 +67,7 @@ const menuOptions = computed<MenuOption[]>(() => {
   }
   if (canViewDuty.value) {
     items.push({
-      label: 'Дежурства',
+      label: t('nav.duty'),
       key: 'duty',
       icon: () => h(NIcon, null, { default: () => h(CalendarOutline) }),
       onClick: () => {
@@ -79,14 +81,14 @@ const menuOptions = computed<MenuOption[]>(() => {
 const footerMenuOptions = computed<MenuOption[]>(() => {
   const items: MenuOption[] = [
     {
-      label: 'Настройки',
+      label: t('nav.settings'),
       key: 'settings',
       icon: () => h(NIcon, null, { default: () => h(SettingsOutline) }),
     },
   ]
   if (showLogin) {
     items.push({
-      label: 'Войти',
+      label: t('nav.login'),
       key: 'login',
       icon: () => h(NIcon, null, { default: () => h(LogInOutline) }),
     })

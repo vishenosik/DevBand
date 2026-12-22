@@ -1,8 +1,10 @@
 import { getAccessToken, getSubject, isAuthEnabled } from '@/auth'
+import { getActiveLocale } from '@/i18n/locale'
 import { getClientId } from '@/lib/clientId'
 
 export async function apiHeaders(extra?: HeadersInit): Promise<HeadersInit> {
   const headers = new Headers(extra)
+  headers.set('Accept-Language', getActiveLocale())
 
   if (isAuthEnabled()) {
     const token = await getAccessToken()

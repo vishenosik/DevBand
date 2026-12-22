@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { fallbackError } from '../i18n'
 import type { JSONContent } from '@tiptap/core'
 import { useThemeVars } from 'naive-ui'
 import {
@@ -33,6 +35,7 @@ import {
 } from '../types/wiki'
 import { formatDate } from '../utils/formatDate'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { isMobile } = useMobileLayout()
@@ -161,7 +164,7 @@ const sectionPage = computed(() => {
   }
   return {
     id: null as string | null,
-    title: 'Вики',
+    title: t('wiki.title'),
     children: tree.value,
     documents: [],
   }
@@ -169,12 +172,12 @@ const sectionPage = computed(() => {
 
 const sectionEmptyDescription = computed(() =>
   sectionPage.value?.id
-    ? 'В разделе пока нет документов и вложенных разделов'
-    : 'Пока нет разделов',
+    ? t('wiki.emptySection')
+    : t('wiki.emptyTree'),
 )
 
 const addSectionLabel = computed(() =>
-  sectionPage.value?.id ? 'Вложенный раздел' : 'Раздел',
+  sectionPage.value?.id ? t('wiki.nestedSection') : t('wiki.section'),
 )
 
 const sectionModalParentTitle = computed(() => {
@@ -183,15 +186,15 @@ const sectionModalParentTitle = computed(() => {
 })
 
 const deleteTitle = computed(() => {
-  if (deletingSection.value) return 'Удалить раздел?'
-  return 'Удалить документ?'
+  if (deletingSection.value) return t('wiki.deleteSectionTitle')
+  return t('wiki.deleteDocumentTitle')
 })
 
 const deleteMessage = computed(() => {
   if (deletingSection.value) {
-    return `Раздел «${deletingSection.value.title}», все вложенные разделы и документы будут удалены.`
+    return t('wiki.deleteSectionConfirm', { title: deletingSection.value.title })
   }
-  return `Документ «${deletingDocumentTitle.value}» будет удалён.`
+  return t('wiki.deleteDocumentConfirm', { title: deletingDocumentTitle.value })
 })
 
 function openWikiRoot() {
@@ -279,7 +282,7 @@ async function onSectionSubmit(title: string) {
     }
     showSectionModal.value = false
   } catch (e) {
-    sectionModalError.value = e instanceof Error ? e.message : 'Не удалось сохранить раздел'
+    sectionModalError.value = fallbackError(e, 'wiki.saveSectionError')
   } finally {
     sectionSaving.value = false
   }
@@ -291,13 +294,13 @@ async function addDocument(sectionId: string) {
   try {
     const document = await createDocument({
       section_id: sectionId,
-      title: 'Новый документ',
+      title: t('wiki.newDocument'),
     })
     ensureExpanded(sectionId)
     openDocumentInEdit.value = true
     openDocument(document.id)
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Не удалось создать документ'
+    actionError.value = fallbackError(e, 'wiki.createDocumentError')
   }
 }
 
@@ -321,7 +324,7 @@ function confirmDeleteDocument(id: string) {
   const summary = documents.value.find((item) => item.id === id)
   deletingSection.value = null
   deletingDocumentId.value = id
-  deletingDocumentTitle.value = summary?.title ?? currentDocument.value?.title ?? 'Документ'
+  deletingDocumentTitle.value = summary?.title ?? currentDocument.value?.title ?? t('wiki.document')
   showDeleteModal.value = true
 }
 
@@ -361,7 +364,7 @@ async function onConfirmDelete() {
     deletingDocumentId.value = null
     return true
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Не удалось удалить'
+    actionError.value = fallbackError(e, 'wiki.deleteError')
     return false
   } finally {
     deleting.value = false
@@ -384,7 +387,7 @@ async function onSaveDocument(payload: { id: string; title: string; content: JSO
       content: payload.content,
     })
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Не удалось сохранить документ'
+    actionError.value = fallbackError(e, 'wiki.saveDocumentError')
   }
 }
 
@@ -438,7 +441,7 @@ onMounted(() => {
         <button
           type="button"
           class="wiki-page-header__title"
-          aria-label="Корневой раздел вики"
+          :aria-label="$t('wiki.rootAria')"
           @click="openWikiRoot"
         >
           <n-icon
@@ -448,15 +451,15 @@ onMounted(() => {
           >
             <BookOutline />
           </n-icon>
-          <n-h1 style="margin: 0">Вики</n-h1>
+          <n-h1 style="margin: 0">{{ $t('wiki.title') }}</n-h1>
         </button>
         <AppToolbarRail centered class="wiki-page-header__toolbar">
-          <AppToolbarGroup key="wiki-nav" aria-label="Разделы">
+          <AppToolbarGroup key="wiki-nav" :aria-label="$t('common.sections')">
             <AppToolbarButton
               :type="isTreeShown ? 'primary' : 'default'"
               :aria-pressed="isTreeShown"
-              :aria-label="isTreeShown ? 'Скрыть разделы' : 'Показать разделы'"
-              :title="isTreeShown ? 'Скрыть разделы' : 'Показать разделы'"
+              :aria-label="isTreeShown ? $t('common.hideSections') : $t('common.showSections')"
+              :title="isTreeShown ? $t('common.hideSections') : $t('common.showSections')"
               @click="toggleTree"
             >
               <template #icon>
@@ -469,8 +472,8 @@ onMounted(() => {
             >
               <AppToolbarButton
                 :disabled="!currentDocument"
-                aria-label="Экспорт Markdown"
-                title="Экспорт Markdown"
+                :aria-label="$t('wiki.exportMarkdown')"
+                :title="$t('wiki.exportMarkdown')"
                 @click="exportCurrentMarkdown"
               >
                 <template #icon>
@@ -486,8 +489,8 @@ onMounted(() => {
                 :type="documentEditing ? 'primary' : 'default'"
                 :aria-pressed="documentEditing"
                 :disabled="!currentDocument"
-                aria-label="Редактировать"
-                title="Редактировать"
+                :aria-label="$t('common.edit')"
+                :title="$t('common.edit')"
                 @click="toggleDocumentEditing"
               >
                 <template #icon>
@@ -497,7 +500,7 @@ onMounted(() => {
             </AppToolbarReveal>
           </AppToolbarGroup>
           <AppToolbarReveal :visible="!selectedDocumentId && canEditWiki">
-            <AppToolbarGroup aria-label="Действия раздела">
+            <AppToolbarGroup :aria-label="$t('wiki.sectionActions')">
               <AppToolbarButton
                 :aria-label="addSectionLabel"
                 :title="addSectionLabel"
@@ -509,8 +512,8 @@ onMounted(() => {
               </AppToolbarButton>
               <AppToolbarReveal mode="inset" :visible="Boolean(sectionPage?.id)">
                 <AppToolbarButton
-                  aria-label="Документ"
-                  title="Документ"
+                  :aria-label="$t('wiki.document')"
+                  :title="$t('wiki.document')"
                   @click="addPageDocument"
                 >
                   <template #icon>
@@ -538,7 +541,7 @@ onMounted(() => {
               <n-spin v-if="loading && !hasContent" style="padding: 24px 0" />
               <n-empty
                 v-else-if="!hasContent"
-                description="Пока нет разделов"
+                :description="$t('wiki.emptyTree')"
                 size="small"
               />
               <WikiSectionTree
@@ -594,10 +597,10 @@ onMounted(() => {
                 type="primary"
                 @click="addPageDocument"
               >
-                Создать документ
+                {{ $t('wiki.createDocument') }}
               </n-button>
               <n-button v-else-if="canEditWiki" type="primary" @click="addPageSection">
-                Создать раздел
+                {{ $t('wiki.createSection') }}
               </n-button>
             </template>
           </n-empty>
@@ -614,7 +617,7 @@ onMounted(() => {
               <div class="wiki-card__body">
                 <div class="wiki-card__title">{{ child.title }}</div>
                 <n-text depth="3">
-                  {{ child.children.length + child.documents.length }} вложенных
+                  {{ $t('wiki.nestedCount', { n: child.children.length + child.documents.length }) }}
                 </n-text>
               </div>
             </button>
@@ -628,16 +631,16 @@ onMounted(() => {
               <n-icon size="22" class="wiki-card__icon"><DocumentTextOutline /></n-icon>
               <div class="wiki-card__body">
                 <div class="wiki-card__title">{{ document.title }}</div>
-                <n-text depth="3">Обновлён {{ formatDate(document.updated_at) }}</n-text>
+                <n-text depth="3">{{ $t('wiki.updated', { date: formatDate(document.updated_at) }) }}</n-text>
               </div>
             </button>
           </div>
         </div>
 
         <div v-else class="wiki-shell__empty">
-          <n-empty description="Раздел не найден">
+          <n-empty :description="$t('wiki.sectionNotFound')">
             <template #extra>
-              <n-button type="primary" @click="openWikiRoot">К разделам</n-button>
+              <n-button type="primary" @click="openWikiRoot">{{ $t('wiki.backToSections') }}</n-button>
             </template>
           </n-empty>
         </div>
@@ -645,7 +648,7 @@ onMounted(() => {
     </div>
 
     <n-drawer v-model:show="treeOpen" placement="left" :width="300">
-      <n-drawer-content title="Разделы" closable :native-scrollbar="false">
+      <n-drawer-content :title="$t('common.sections')" closable :native-scrollbar="false">
         <WikiSectionTree
           :nodes="tree"
           :selected-key="selectedKey"
@@ -677,8 +680,8 @@ onMounted(() => {
       preset="dialog"
       type="warning"
       :title="deleteTitle"
-      :positive-text="deleting ? 'Удаление…' : 'Удалить'"
-      negative-text="Отмена"
+      :positive-text="deleting ? $t('wiki.deleting') : $t('common.delete')"
+      :negative-text="$t('common.cancel')"
       :loading="deleting"
       @positive-click="onConfirmDelete"
     >

@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { wsURL } from '../api/http'
+import { fallbackError } from '../i18n'
 import { usePermissionsState } from './usePermissions'
 import {
   createWikiDocument as createWikiDocumentRequest,
@@ -181,7 +182,7 @@ export function useWiki() {
       applyTree(await fetchWikiTree())
       error.value = null
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Не удалось загрузить вики'
+      error.value = fallbackError(err, 'errors.wikiLoad')
       console.error('Failed to load wiki', err)
     } finally {
       loading.value = false
@@ -196,7 +197,7 @@ export function useWiki() {
       return currentDocument.value
     } catch (err) {
       currentDocument.value = null
-      error.value = err instanceof Error ? err.message : 'Не удалось загрузить документ'
+      error.value = fallbackError(err, 'errors.wikiDocumentLoad')
       throw err
     } finally {
       documentLoading.value = false
