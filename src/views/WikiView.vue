@@ -419,10 +419,14 @@ watch(
       clearDocument()
       return
     }
+    const requestId = id
     try {
-      await loadDocument(id)
+      await loadDocument(requestId)
     } catch {
       // error is stored on the composable
+    }
+    if (selectedDocumentId.value !== requestId) {
+      clearDocument()
     }
   },
   { immediate: true },
@@ -468,10 +472,9 @@ onMounted(() => {
             </AppToolbarButton>
             <AppToolbarReveal
               mode="inset"
-              :visible="Boolean(selectedDocumentId && !documentEditing)"
+              :visible="Boolean(selectedDocumentId && currentDocument && !documentEditing)"
             >
               <AppToolbarButton
-                :disabled="!currentDocument"
                 :aria-label="$t('wiki.exportMarkdown')"
                 :title="$t('wiki.exportMarkdown')"
                 @click="exportCurrentMarkdown"
@@ -483,12 +486,11 @@ onMounted(() => {
             </AppToolbarReveal>
             <AppToolbarReveal
               mode="inset"
-              :visible="Boolean(selectedDocumentId) && canEditWiki"
+              :visible="Boolean(selectedDocumentId && currentDocument) && canEditWiki"
             >
               <AppToolbarButton
                 :type="documentEditing ? 'primary' : 'default'"
                 :aria-pressed="documentEditing"
-                :disabled="!currentDocument"
                 :aria-label="$t('common.edit')"
                 :title="$t('common.edit')"
                 @click="toggleDocumentEditing"
@@ -523,12 +525,11 @@ onMounted(() => {
               </AppToolbarReveal>
             </AppToolbarGroup>
           </AppToolbarReveal>
-          <AppToolbarReveal
-            key="wiki.editor-host"
-            :visible="Boolean(selectedDocumentId && !isMobile)"
-          >
-            <AppToolbarHost :host-id="WIKI_EDITOR_TOOLBAR_HOST_ID" />
-          </AppToolbarReveal>
+          <AppToolbarHost
+            v-if="selectedDocumentId && !isMobile"
+            :host-id="WIKI_EDITOR_TOOLBAR_HOST_ID"
+            :hide-when-empty="false"
+          />
         </AppToolbarRail>
       </div>
     </template>
@@ -580,6 +581,13 @@ onMounted(() => {
             @save="onSaveDocument"
             @markdown-error="onMarkdownError"
           />
+          <div v-else class="wiki-shell__empty">
+            <n-empty :description="error || $t('errors.wikiDocumentNotFound')">
+              <template #extra>
+                <n-button type="primary" @click="openWikiRoot">{{ $t('wiki.backToSections') }}</n-button>
+              </template>
+            </n-empty>
+          </div>
         </div>
 
         <div v-else-if="sectionPage" class="wiki-shell__section">

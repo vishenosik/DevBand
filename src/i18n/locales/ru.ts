@@ -88,7 +88,7 @@ const ru: LocaleMessages<typeof en> = {
       notConfigured:
         'Токен бота не задан в окружении сервера. Уведомления и проверка бота недоступны.',
       configured: 'Токен бота задан в окружении сервера',
-      verifiedAs: '· проверен как @{username}',
+      verifiedAs: "· проверен как {'@'}{username}",
       validate: 'Проверить бота',
       chats: 'Чаты',
       chatsEmpty: 'Пока никто не подписался через /start',
@@ -320,7 +320,7 @@ const ru: LocaleMessages<typeof en> = {
     displayName: 'Фамилия и имя',
     displayNamePlaceholder: 'Карпов Максим Андреевич',
     role: 'Роль',
-    telegramUsernamePlaceholder: 'username без @',
+    telegramUsernamePlaceholder: "username без {'@'}",
     developer: 'Разработчик',
     memberSaveError: 'Ошибка сохранения сотрудника',
     memberCreateError: 'Ошибка добавления сотрудника',

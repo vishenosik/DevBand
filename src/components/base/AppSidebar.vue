@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, ref } from 'vue'
+import { computed, h, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
@@ -31,9 +31,12 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
+/** Ignore n-menu update events fired during initial render (avoids redirect off deep wiki routes). */
+const menuReady = ref(false)
 const showLogin = needsLogin()
 const { serviceName, activeLogoUrl } = useBrandingState()
-const { canViewWiki, canViewServices, canViewDuty } = usePermissionsState()
+const { loaded: permissionsLoaded, canViewWiki, canViewServices, canViewDuty } =
+  usePermissionsState()
 
 const activeKey = computed(() => {
   if (route.path.startsWith('/settings')) return 'settings'
@@ -50,9 +53,6 @@ const menuOptions = computed<MenuOption[]>(() => {
       label: t('nav.wiki'),
       key: 'wiki',
       icon: () => h(NIcon, null, { default: () => h(BookOutline) }),
-      onClick: () => {
-        void router.replace('/wiki')
-      },
     })
   }
   if (canViewServices.value) {
@@ -60,9 +60,6 @@ const menuOptions = computed<MenuOption[]>(() => {
       label: t('nav.services'),
       key: 'services',
       icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
-      onClick: () => {
-        void router.replace('/services')
-      },
     })
   }
   if (canViewDuty.value) {
@@ -70,9 +67,6 @@ const menuOptions = computed<MenuOption[]>(() => {
       label: t('nav.duty'),
       key: 'duty',
       icon: () => h(NIcon, null, { default: () => h(CalendarOutline) }),
-      onClick: () => {
-        void router.replace('/duty')
-      },
     })
   }
   return items
@@ -96,27 +90,54 @@ const footerMenuOptions = computed<MenuOption[]>(() => {
   return items
 })
 
+function goToSectionRoot(path: string) {
+  if (route.path === path) return
+  if (route.path.startsWith(`${path}/`)) {
+    void router.replace(path)
+    return
+  }
+  if (!route.path.startsWith(path)) {
+    void router.replace(path)
+  }
+}
+
 function handleMenuUpdate(key: string) {
+  if (!menuReady.value) return
   if (key === 'services') {
-    void router.replace('/services')
+    goToSectionRoot('/services')
     return
   }
   if (key === 'wiki') {
-    void router.replace('/wiki')
+    goToSectionRoot('/wiki')
     return
   }
   if (key === 'duty') {
-    void router.replace('/duty')
+    goToSectionRoot('/duty')
     return
   }
   if (key === 'settings') {
-    void router.replace('/settings')
+    goToSectionRoot('/settings')
     return
   }
   if (key === 'login') {
     login()
   }
 }
+
+watch(
+  () => permissionsLoaded.value,
+  async (ready) => {
+    if (!ready) {
+      menuReady.value = false
+      return
+    }
+    await nextTick()
+    requestAnimationFrame(() => {
+      menuReady.value = true
+    })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
