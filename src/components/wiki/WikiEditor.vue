@@ -2,10 +2,15 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import { useThemeVars } from 'naive-ui'
+import { useMessage, useThemeVars } from 'naive-ui'
 import { useMobileLayout } from '../../composables/useMobileLayout'
 import { useVirtualKeyboard } from '../../composables/useVirtualKeyboard'
 import { WIKI_EDITOR_TOOLBAR_HOST_ID, type WikiDocument } from '../../types/wiki'
+import {
+  WIKI_CODE_COPIED_MESSAGE,
+  copyWikiCodeFromEvent,
+  wikiCodeElementFromTarget,
+} from '../../utils/wikiCodeCopy'
 import {
   appendMarkdownAtEnd,
   downloadWikiMarkdown,
@@ -33,6 +38,7 @@ const emit = defineEmits<{
 }>()
 
 const themeVars = useThemeVars()
+const message = useMessage()
 const { isMobile } = useMobileLayout()
 const { isOpen: keyboardOpen, inset: keyboardInset } = useVirtualKeyboard()
 const editorStyle = computed(() => ({
@@ -113,6 +119,18 @@ const editor = useEditor({
     scheduleSave()
   },
 })
+
+function copyReaderCode(event: Event): boolean {
+  if (props.editable) return false
+  const target = event.target
+  if (target instanceof Element && target.closest('a')) return false
+  if (!wikiCodeElementFromTarget(target)) return false
+  event.preventDefault()
+  void copyWikiCodeFromEvent(event).then((text) => {
+    if (text) message.success(WIKI_CODE_COPIED_MESSAGE)
+  })
+  return true
+}
 
 async function uploadDroppedFiles(files: File[]) {
   const instance = editor.value
@@ -281,6 +299,7 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
     :class="{ 'wiki.editor--reader': !editable }"
     :style="editorStyle"
     @keydown="onKeydown"
+    @click="copyReaderCode"
   >
     <Teleport v-if="editor" defer :to="isMobile ? 'body' : `#${WIKI_EDITOR_TOOLBAR_HOST_ID}`">
       <WikiEditorToolbar
@@ -382,6 +401,11 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 
 .wiki.editor--reader :deep(.tiptap) {
   cursor: default;
+}
+
+.wiki.editor--reader :deep(.tiptap pre),
+.wiki.editor--reader :deep(.tiptap code) {
+  cursor: pointer;
 }
 
 .wiki.editor--reader :deep(.tiptap p.is-editor-empty:first-child::before) {
