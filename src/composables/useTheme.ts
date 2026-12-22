@@ -14,9 +14,11 @@ import {
 } from '../theme/palettes'
 
 export type ThemeMode = 'light' | 'dark'
+export type ThemePreference = 'system' | ThemeMode
 
 const THEME_STORAGE_KEY = 'devband-theme'
 const PALETTE_STORAGE_KEY = 'devband-palette'
+const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
 
 /** Matches Naive UI default common.bodyColor for light / dark themes. */
 export const THEME_BODY_COLORS = {
@@ -29,10 +31,21 @@ interface StoredPaletteSettings {
   customColors?: SemanticColors
 }
 
-function loadThemeMode(): ThemeMode {
+function getSystemThemeMode(): ThemeMode {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return 'light'
+  }
+  return window.matchMedia(SYSTEM_DARK_QUERY).matches ? 'dark' : 'light'
+}
+
+function resolveThemeMode(preference: ThemePreference): ThemeMode {
+  return preference === 'system' ? getSystemThemeMode() : preference
+}
+
+function loadThemePreference(): ThemePreference {
   const stored = localStorage.getItem(THEME_STORAGE_KEY)
-  if (stored === 'dark' || stored === 'light') return stored
-  return 'light'
+  if (stored === 'dark' || stored === 'light' || stored === 'system') return stored
+  return 'system'
 }
 
 function syncBrowserChrome(mode: ThemeMode) {
@@ -69,7 +82,8 @@ function loadPaletteSettings(): StoredPaletteSettings {
   }
 }
 
-const themeMode = ref<ThemeMode>(loadThemeMode())
+const themePreference = ref<ThemePreference>(loadThemePreference())
+const themeMode = ref<ThemeMode>(resolveThemeMode(themePreference.value))
 const paletteSettings = ref<StoredPaletteSettings>(loadPaletteSettings())
 
 syncBrowserChrome(themeMode.value)
@@ -77,6 +91,48 @@ syncBrowserChrome(themeMode.value)
 function persistPaletteSettings() {
   localStorage.setItem(PALETTE_STORAGE_KEY, JSON.stringify(paletteSettings.value))
 }
+
+function applyResolvedMode(mode: ThemeMode) {
+  if (themeMode.value !== mode) {
+    themeMode.value = mode
+  }
+  syncBrowserChrome(mode)
+}
+
+function applyThemePreference(preference: ThemePreference) {
+  themePreference.value = preference
+  localStorage.setItem(THEME_STORAGE_KEY, preference)
+  applyResolvedMode(resolveThemeMode(preference))
+}
+
+function onSystemThemeChange() {
+  if (themePreference.value !== 'system') return
+  applyResolvedMode(resolveThemeMode('system'))
+}
+
+let boundMediaQuery: MediaQueryList | null = null
+let unbindSystemTheme: (() => void) | null = null
+
+function ensureSystemThemeSubscription() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+
+  const mediaQuery = window.matchMedia(SYSTEM_DARK_QUERY)
+  if (boundMediaQuery === mediaQuery) return
+
+  unbindSystemTheme?.()
+  boundMediaQuery = mediaQuery
+
+  if (typeof mediaQuery.addEventListener === 'function') {
+    mediaQuery.addEventListener('change', onSystemThemeChange)
+    unbindSystemTheme = () => mediaQuery.removeEventListener('change', onSystemThemeChange)
+    return
+  }
+
+  mediaQuery.addListener(onSystemThemeChange)
+  unbindSystemTheme = () => mediaQuery.removeListener(onSystemThemeChange)
+}
+
+ensureSystemThemeSubscription()
 
 function resolveActiveColors(): SemanticColors | null {
   const { paletteId, customColors } = paletteSettings.value
@@ -94,6 +150,8 @@ function resolveActiveColors(): SemanticColors | null {
 }
 
 export function useTheme() {
+  ensureSystemThemeSubscription()
+
   const naiveTheme = computed<GlobalTheme | null>(() =>
     themeMode.value === 'dark' ? darkTheme : null,
   )
@@ -111,10 +169,12 @@ export function useTheme() {
     cloneSemanticColors(paletteSettings.value.customColors ?? DEFAULT_SEMANTIC_COLORS),
   )
 
+  function setThemePreference(preference: ThemePreference) {
+    applyThemePreference(preference)
+  }
+
   function setThemeMode(mode: ThemeMode) {
-    themeMode.value = mode
-    localStorage.setItem(THEME_STORAGE_KEY, mode)
-    syncBrowserChrome(mode)
+    applyThemePreference(mode)
   }
 
   function setPaletteId(id: string) {
@@ -145,12 +205,14 @@ export function useTheme() {
   }
 
   return {
+    themePreference,
     themeMode,
     naiveTheme,
     themeOverrides,
     paletteId,
     customColors,
     activeColors,
+    setThemePreference,
     setThemeMode,
     setPaletteId,
     setCustomColor,

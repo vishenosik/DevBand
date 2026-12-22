@@ -5,6 +5,7 @@ import { CreateOutline, TrashOutline } from '@vicons/ionicons5'
 import { AppToolbarButton } from '@app-toolbar'
 import PageLayout from '../components/base/PageLayout.vue'
 import { deleteService, fetchLatestCheckResults, formatPayloadErrors, updateService } from '../api/services'
+import { usePermissionsState } from '../composables/usePermissions'
 import { usePwaMode } from '../composables/usePwaMode'
 import type { CheckResult, CheckStatus, Service, ServiceStatus } from '../types/services'
 import { isServiceAlertsMuted } from '../types/services'
@@ -18,6 +19,7 @@ const { services, details, loadService, loadingDetail, refresh } =
   inject<ReturnType<typeof useServices>>('services')!
 const { groups } = inject<ReturnType<typeof useGroups>>('groups')!
 const { isPwa } = usePwaMode()
+const { loaded, canViewServices } = usePermissionsState()
 
 const deleting = ref(false)
 const showDeleteModal = ref(false)
@@ -51,8 +53,9 @@ const serviceGroup = computed(() => {
 })
 
 watch(
-  serviceId,
-  async (id) => {
+  [serviceId, canViewServices],
+  async ([id, allowed]) => {
+    if (!allowed) return
     loadError.value = null
     try {
       await loadService(id)
@@ -213,7 +216,8 @@ async function onMuteToggle(value: boolean) {
 </script>
 
 <template>
-  <PageLayout>
+  <AccessDenied v-if="loaded && !canViewServices" />
+  <PageLayout v-else>
     <template #header>
       <n-space align="center" class="service-detail-header__title">
         <n-h1 class="service-detail-header__name">

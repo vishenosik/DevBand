@@ -1,24 +1,24 @@
-export type KeycloakConfig = {
-  url: string
-  realm: string
-  clientId: string
-}
+import { type PublicAuthConfig } from '@/auth/types'
 
-type KeycloakConfigResponse = {
+export type { PublicAuthConfig }
+
+type AuthConfigResponse = {
+  provider?: string
   url?: string
   realm?: string
   client_id?: string
 }
 
-/** Public OIDC settings from the gateway. Empty url means login is off. */
-export async function fetchKeycloakConfig(): Promise<KeycloakConfig> {
-  const res = await fetch('/api/service/keycloak')
+/** Public OIDC settings from the gateway. Empty provider means login is off. */
+export async function fetchAuthConfig(): Promise<PublicAuthConfig> {
+  const res = await fetch('/api/service/auth')
   if (!res.ok) {
     throw new Error('Не удалось получить настройки входа')
   }
-  const data = (await res.json()) as KeycloakConfigResponse
+  const data = (await res.json()) as AuthConfigResponse
   return {
-    url: data.url?.trim() ?? '',
+    provider: data.provider?.trim().toLowerCase() ?? '',
+    url: (data.url?.trim() ?? '').replace(/\/+$/, ''),
     realm: data.realm?.trim() || 'devband',
     clientId: data.client_id?.trim() || 'devband',
   }

@@ -335,8 +335,8 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 
 <template>
   <div
-    class="wiki-editor"
-    :class="{ 'wiki-editor--reader': !editable }"
+    class="wiki.editor"
+    :class="{ 'wiki.editor--reader': !editable }"
     :style="editorStyle"
     @keydown="onKeydown"
     @click="copyReaderCode"
@@ -392,7 +392,7 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 </template>
 
 <style scoped>
-.wiki-editor {
+.wiki.editor {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -439,16 +439,16 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
   overflow-wrap: anywhere;
 }
 
-.wiki-editor--reader :deep(.tiptap) {
+.wiki.editor--reader :deep(.tiptap) {
   cursor: default;
 }
 
-.wiki-editor--reader :deep(.tiptap pre),
-.wiki-editor--reader :deep(.tiptap code) {
+.wiki.editor--reader :deep(.tiptap pre),
+.wiki.editor--reader :deep(.tiptap code) {
   cursor: pointer;
 }
 
-.wiki-editor--reader :deep(.tiptap p.is-editor-empty:first-child::before) {
+.wiki.editor--reader :deep(.tiptap p.is-editor-empty:first-child::before) {
   content: none;
 }
 
