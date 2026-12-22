@@ -6,6 +6,7 @@ import AppSidebar from './components/base/AppSidebar.vue'
 import { useDuty } from './composables/useDuty'
 import { useGroups } from './composables/useGroups'
 import { useMobileLayout } from './composables/useMobileLayout'
+import { useBranding } from './composables/useBranding'
 import { usePermissions } from './composables/usePermissions'
 import { usePwaMode } from './composables/usePwaMode'
 import { useServices } from './composables/useServices'
@@ -14,6 +15,7 @@ import { useTheme } from './composables/useTheme'
 const servicesState = useServices()
 const groupsState = useGroups()
 const permissionsState = usePermissions()
+const brandingState = useBranding()
 const dutyState = useDuty()
 const { naiveTheme, themeOverrides, themeMode } = useTheme()
 const { isMobile } = useMobileLayout()
@@ -25,9 +27,11 @@ const useChatFirstShell = computed(() => isPwa.value || isMobile.value)
 provide('services', servicesState)
 provide('groups', groupsState)
 provide('permissions', permissionsState)
+provide('branding', brandingState)
 provide('duty', dutyState)
 
 void permissionsState.refresh()
+void brandingState.refresh()
 
 watch(
   () => permissionsState.loaded.value && permissionsState.canViewServices.value,

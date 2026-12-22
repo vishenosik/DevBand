@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchMe } from '../api/me'
 import {
   PERMISSION_ALL,
+  PERMISSION_BRANDING_SETTINGS,
   PERMISSION_DUTY_EDIT,
   PERMISSION_DUTY_VIEW,
   PERMISSION_SERVICES_VIEW,
@@ -58,6 +59,7 @@ describe('usePermissions', () => {
       expect(state.canViewDuty).toBe(true)
       expect(state.canEditDuty).toBe(true)
       expect(state.has(PERMISSION_SERVICES_VIEW)).toBe(true)
+      expect(state.has(PERMISSION_BRANDING_SETTINGS)).toBe(true)
     })
   })
 
@@ -71,6 +73,7 @@ describe('usePermissions', () => {
       await state.refresh()
       expect(state.canViewServices).toBe(true)
       expect(state.canEditWiki).toBe(false)
+      expect(state.has(PERMISSION_BRANDING_SETTINGS)).toBe(false)
       expect(state.canViewDuty).toBe(false)
       expect(state.canEditDuty).toBe(false)
     })

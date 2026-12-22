@@ -2,6 +2,9 @@
 import DutyTodayCard from '../components/duty/DutyTodayCard.vue'
 import PageLayout from '../components/base/PageLayout.vue'
 import DevBandLogo from '../components/base/DevBandLogo.vue'
+import { useBrandingState } from '../composables/useBranding'
+
+const { serviceName, activeLogoUrl } = useBrandingState()
 import { usePermissionsState } from '../composables/usePermissions'
 
 const { canViewWiki, canViewServices, canViewDuty } = usePermissionsState()
@@ -11,8 +14,8 @@ const { canViewWiki, canViewServices, canViewDuty } = usePermissionsState()
   <PageLayout>
     <template #header>
       <n-space align="center" :size="16">
-        <DevBandLogo :size="40" class="home-logo" />
-        <n-h1 style="margin: 0">DevBand</n-h1>
+        <DevBandLogo :size="40" :src="activeLogoUrl" :name="serviceName" class="home-logo" />
+        <n-h1 style="margin: 0">{{ serviceName }}</n-h1>
       </n-space>
     </template>
 

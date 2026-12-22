@@ -9,6 +9,7 @@ export const PERMISSION_WIKI_EDIT = 'wiki.edit'
 export const PERMISSION_DUTY_VIEW = 'duty.view'
 export const PERMISSION_DUTY_EDIT = 'duty.edit'
 export const PERMISSION_TELEGRAM_SETTINGS = 'telegram.settings'
+export const PERMISSION_BRANDING_SETTINGS = 'branding.settings'
 export const PERMISSION_ALL = 'all'
 
 export type PermissionsState = ReturnType<typeof usePermissions>
@@ -32,6 +33,7 @@ export function usePermissions() {
   const canViewDuty = computed(() => has(PERMISSION_DUTY_VIEW))
   const canEditDuty = computed(() => has(PERMISSION_DUTY_EDIT))
   const canTelegramSettings = computed(() => has(PERMISSION_TELEGRAM_SETTINGS))
+  const canBrandingSettings = computed(() => has(PERMISSION_BRANDING_SETTINGS))
 
   async function refresh() {
     try {
@@ -68,6 +70,7 @@ export function usePermissions() {
     canViewDuty,
     canEditDuty,
     canTelegramSettings,
+    canBrandingSettings,
     has,
     refresh,
   }

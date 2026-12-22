@@ -11,6 +11,7 @@ import {
 } from '@vicons/ionicons5'
 import { login, needsLogin } from '../../auth'
 import type { MenuOption } from 'naive-ui'
+import { useBrandingState } from '../../composables/useBranding'
 import { usePermissionsState } from '../../composables/usePermissions'
 import DevBandLogo from './DevBandLogo.vue'
 
@@ -29,6 +30,7 @@ const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
 const showLogin = needsLogin()
+const { serviceName, activeLogoUrl } = useBrandingState()
 const { canViewWiki, canViewServices, canViewDuty } = usePermissionsState()
 
 const activeKey = computed(() => {
@@ -131,8 +133,13 @@ function handleMenuUpdate(key: string) {
     <div class="sidebar-inner">
       <div class="sidebar-header">
         <router-link to="/" class="sidebar-logo" :class="{ 'sidebar-logo--collapsed': collapsed }">
-          <DevBandLogo :size="LOGO_SIZE" class="sidebar-logo-icon" />
-          <span class="sidebar-logo-text" :aria-hidden="collapsed">DevBand</span>
+          <DevBandLogo
+            :size="LOGO_SIZE"
+            :src="activeLogoUrl"
+            :name="serviceName"
+            class="sidebar-logo-icon"
+          />
+          <span class="sidebar-logo-text" :aria-hidden="collapsed">{{ serviceName }}</span>
         </router-link>
       </div>
 
