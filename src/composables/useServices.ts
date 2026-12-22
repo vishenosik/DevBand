@@ -1,4 +1,5 @@
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onUnmounted, ref } from 'vue'
+import { wsURL } from '../api/http'
 import { fetchService, fetchServices } from '../api/services'
 import type { Service, ServiceListItem, ServicesSocketEvent } from '../types/services'
 
@@ -43,6 +44,7 @@ export function useServices() {
   let socket: WebSocket | null = null
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let loadDetailSeq = 0
+  let allowedToConnect = false
 
   function applyList(data: Array<Service | ServiceListItem>) {
     const previousById = new Map(services.value.map((service) => [service.id, service]))
@@ -102,52 +104,71 @@ export function useServices() {
     details.value = next
   }
 
-  function connect() {
-    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    socket = new WebSocket(`${protocol}//${location.host}/ws`)
-
-    socket.onopen = () => {
-      connected.value = true
-    }
-
-    socket.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data as string) as ServicesSocketEvent
-        if (msg.type === 'services') {
-          applySnapshot(msg.data)
-        } else if (msg.type === 'service') {
-          upsertService(msg.data)
-        }
-      } catch (err) {
-        console.error('Invalid WebSocket message', err)
-      }
-    }
-
-    socket.onclose = () => {
-      connected.value = false
-      scheduleReconnect()
-    }
-
-    socket.onerror = (ev) => {
-      console.error('WebSocket connection error', ev)
-    }
-  }
-
-  function scheduleReconnect() {
-    if (reconnectTimer) return
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null
-      connect()
-    }, RECONNECT_DELAY_MS)
-  }
-
-  function disconnect() {
+  function closeSocket() {
     if (reconnectTimer) {
       clearTimeout(reconnectTimer)
       reconnectTimer = null
     }
-    socket?.close()
-    socket = null
+    if (socket) {
+      socket.onclose = null
+      socket.close()
+      socket = null
+    }
+    connected.value = false
+  }
+
+  function connect() {
+    allowedToConnect = true
+    closeSocket()
+    void (async () => {
+      if (!allowedToConnect) return
+      const conn = new WebSocket(await wsURL())
+      if (!allowedToConnect) {
+        conn.close()
+        return
+      }
+      socket = conn
+
+      conn.onopen = () => {
+        connected.value = true
+      }
+
+      conn.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data as string) as ServicesSocketEvent
+          if (msg.type === 'services') {
+            applySnapshot(msg.data)
+          } else if (msg.type === 'service') {
+            upsertService(msg.data)
+          }
+        } catch (err) {
+          console.error('Invalid WebSocket message', err)
+        }
+      }
+
+      conn.onclose = () => {
+        connected.value = false
+        if (socket === conn) socket = null
+        scheduleReconnect()
+      }
+
+      conn.onerror = (ev) => {
+        console.error('WebSocket connection error', ev)
+      }
+    })()
+  }
+
+  function scheduleReconnect() {
+    if (!allowedToConnect || reconnectTimer) return
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      if (allowedToConnect) connect()
+    }, RECONNECT_DELAY_MS)
+  }
+
+  function disconnect() {
+    allowedToConnect = false
+    closeSocket()
   }
 
   async function refresh() {
@@ -180,11 +201,6 @@ export function useServices() {
     }
   }
 
-  onMounted(() => {
-    void refresh()
-    connect()
-  })
-
   onUnmounted(() => {
     disconnect()
   })
@@ -196,6 +212,7 @@ export function useServices() {
     loadingDetail,
     connected,
     refresh,
+    connect,
     loadService,
     rememberDetail,
   }

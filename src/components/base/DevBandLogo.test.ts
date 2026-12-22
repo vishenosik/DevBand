@@ -17,4 +17,15 @@ describe('DevBandLogo', () => {
     expect(svg.attributes('width')).toBe('48')
     expect(svg.attributes('height')).toBe('48')
   })
+
+  it('renders a custom image when src is set', () => {
+    const wrapper = mount(DevBandLogo, {
+      props: { src: '/api/service/branding/logo?v=1', name: 'Acme Ops', size: 32 },
+    })
+    expect(wrapper.find('svg').exists()).toBe(false)
+    const img = wrapper.find('img')
+    expect(img.attributes('src')).toBe('/api/service/branding/logo?v=1')
+    expect(img.attributes('alt')).toBe('Acme Ops')
+    expect(img.attributes('width')).toBe('32')
+  })
 })
