@@ -586,7 +586,7 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
   cursor: nwse-resize;
 }
 
-.wiki-editor--reader :deep([data-resize-handle]) {
+.wiki.editor--reader :deep([data-resize-handle]) {
   display: none;
 }
 

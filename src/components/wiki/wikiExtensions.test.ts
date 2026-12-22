@@ -1,5 +1,6 @@
 import { Editor } from '@tiptap/core'
 import type { JSONContent } from '@tiptap/core'
+import { columnResizingPluginKey } from '@tiptap/pm/tables'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createWikiEditorExtensions } from './wikiExtensions'
 
@@ -174,6 +175,21 @@ describe('wiki spoilers', () => {
     toggle?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(details?.classList.contains('is-open')).toBe(true)
     root.remove()
+  })
+})
+
+describe('wiki table resize', () => {
+  it('registers column resizing when the editor starts read-only', () => {
+    const editor = new Editor({
+      extensions: createWikiEditorExtensions({ mediaDropZone: false }),
+      content: { type: 'doc', content: [{ type: 'paragraph' }] },
+      editable: false,
+    })
+    editors.push(editor)
+
+    expect(columnResizingPluginKey.getState(editor.state)).toBeDefined()
+    editor.setEditable(true)
+    expect(columnResizingPluginKey.getState(editor.state)).toBeDefined()
   })
 })
 
