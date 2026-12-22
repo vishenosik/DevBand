@@ -1,4 +1,4 @@
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { fallbackError, t } from '../i18n'
 import {
   clearDuty as clearDutyRequest,
@@ -245,10 +245,6 @@ export function useDuty() {
     await refreshToday()
     return result.day
   }
-
-  onMounted(() => {
-    void refresh()
-  })
 
   return {
     members,

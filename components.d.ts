@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AccessDenied: typeof import('./src/components/base/AccessDenied.vue')['default']
     AppBottomNav: typeof import('./src/components/base/AppBottomNav.vue')['default']
     AppMenuButton: typeof import('./src/components/base/AppMenuButton.vue')['default']
     AppNavDrawer: typeof import('./src/components/base/AppNavDrawer.vue')['default']

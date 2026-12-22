@@ -10,8 +10,10 @@ import {
   LogInOutline,
   SettingsOutline,
 } from '@vicons/ionicons5'
-import { login, needsLogin } from '../../auth/keycloak'
+import { login, needsLogin } from '../../auth'
 import type { MenuOption } from 'naive-ui'
+import { useBrandingState } from '../../composables/useBranding'
+import { usePermissionsState } from '../../composables/usePermissions'
 import DevBandLogo from './DevBandLogo.vue'
 
 const COLLAPSED_WIDTH = 60
@@ -30,6 +32,8 @@ const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
 const showLogin = needsLogin()
+const { serviceName, activeLogoUrl } = useBrandingState()
+const { canViewWiki, canViewServices, canViewDuty } = usePermissionsState()
 
 const activeKey = computed(() => {
   if (route.path.startsWith('/settings')) return 'settings'
@@ -39,32 +43,40 @@ const activeKey = computed(() => {
   return null
 })
 
-const menuOptions = computed<MenuOption[]>(() => [
-  {
-    label: t('nav.wiki'),
-    key: 'wiki',
-    icon: () => h(NIcon, null, { default: () => h(BookOutline) }),
-    onClick: () => {
-      void router.replace('/wiki')
-    },
-  },
-  {
-    label: t('nav.services'),
-    key: 'services',
-    icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
-    onClick: () => {
-      void router.replace('/services')
-    },
-  },
-  {
-    label: t('nav.duty'),
-    key: 'duty',
-    icon: () => h(NIcon, null, { default: () => h(CalendarOutline) }),
-    onClick: () => {
-      void router.replace('/duty')
-    },
-  },
-])
+const menuOptions = computed<MenuOption[]>(() => {
+  const items: MenuOption[] = []
+  if (canViewWiki.value) {
+    items.push({
+      label: t('nav.wiki'),
+      key: 'wiki',
+      icon: () => h(NIcon, null, { default: () => h(BookOutline) }),
+      onClick: () => {
+        void router.replace('/wiki')
+      },
+    })
+  }
+  if (canViewServices.value) {
+    items.push({
+      label: t('nav.services'),
+      key: 'services',
+      icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
+      onClick: () => {
+        void router.replace('/services')
+      },
+    })
+  }
+  if (canViewDuty.value) {
+    items.push({
+      label: t('nav.duty'),
+      key: 'duty',
+      icon: () => h(NIcon, null, { default: () => h(CalendarOutline) }),
+      onClick: () => {
+        void router.replace('/duty')
+      },
+    })
+  }
+  return items
+})
 
 const footerMenuOptions = computed<MenuOption[]>(() => {
   const items: MenuOption[] = [
@@ -123,8 +135,13 @@ function handleMenuUpdate(key: string) {
     <div class="sidebar-inner">
       <div class="sidebar-header">
         <router-link to="/" class="sidebar-logo" :class="{ 'sidebar-logo--collapsed': collapsed }">
-          <DevBandLogo :size="LOGO_SIZE" class="sidebar-logo-icon" />
-          <span class="sidebar-logo-text" :aria-hidden="collapsed">DevBand</span>
+          <DevBandLogo
+            :size="LOGO_SIZE"
+            :src="activeLogoUrl"
+            :name="serviceName"
+            class="sidebar-logo-icon"
+          />
+          <span class="sidebar-logo-text" :aria-hidden="collapsed">{{ serviceName }}</span>
         </router-link>
       </div>
 

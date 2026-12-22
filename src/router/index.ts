@@ -6,13 +6,20 @@ import ServiceDetailView from '../views/ServiceDetailView.vue'
 import ServiceEditView from '../views/ServiceEditView.vue'
 import SettingsView from '../views/SettingsView.vue'
 import WikiView from '../views/WikiView.vue'
+import { isAuthEnabled, isAuthenticated, login } from '../auth'
 import { isPwaStandalone } from '../composables/usePwaMode'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    requiresAuth?: boolean
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', name: 'home', component: HomeView },
-    { path: '/services', name: 'services', component: HealthView },
+    { path: '/services', name: 'services', component: HealthView, meta: { requiresAuth: true } },
     { path: '/services/chart', redirect: '/services' },
     { path: '/services/groups', redirect: '/services' },
     {
@@ -22,19 +29,49 @@ const router = createRouter({
         query: { group: String(to.params.groupId) },
       }),
     },
-    { path: '/services/new', name: 'service-create', component: ServiceEditView },
-    { path: '/services/:id/edit', name: 'service-edit', component: ServiceEditView },
-    { path: '/services/:id', name: 'service-detail', component: ServiceDetailView },
-    { path: '/wiki', name: 'wiki', component: WikiView },
-    { path: '/wiki/sections/:sectionId', name: 'wiki-section', component: WikiView },
-    { path: '/wiki/documents/:documentId', name: 'wiki-document', component: WikiView },
-    { path: '/duty', name: 'duty', component: DutyView },
+    {
+      path: '/services/new',
+      name: 'service-create',
+      component: ServiceEditView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/services/:id/edit',
+      name: 'service-edit',
+      component: ServiceEditView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/services/:id',
+      name: 'service-detail',
+      component: ServiceDetailView,
+      meta: { requiresAuth: true },
+    },
+    { path: '/wiki', name: 'wiki', component: WikiView, meta: { requiresAuth: true } },
+    {
+      path: '/wiki/sections/:sectionId',
+      name: 'wiki-section',
+      component: WikiView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/wiki/documents/:documentId',
+      name: 'wiki-document',
+      component: WikiView,
+      meta: { requiresAuth: true },
+    },
+    { path: '/duty', name: 'duty', component: DutyView, meta: { requiresAuth: true } },
     { path: '/settings/:section?', name: 'settings', component: SettingsView },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
 router.beforeEach((to) => {
+  if (isAuthEnabled() && to.meta.requiresAuth && !isAuthenticated()) {
+    login(`${window.location.origin}${to.fullPath}`)
+    return false
+  }
+
   if (!isPwaStandalone()) return true
 
   if (to.name === 'service-create') {

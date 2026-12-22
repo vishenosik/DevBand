@@ -10,11 +10,16 @@ import {
   LogInOutline,
   SettingsOutline,
 } from '@vicons/ionicons5'
-import { login, needsLogin } from '../../auth/keycloak'
+
+import { login, needsLogin } from '../../auth'
+import { useBrandingState } from '../../composables/useBranding'
+import { usePermissionsState } from '../../composables/usePermissions'
 import DevBandLogo from './DevBandLogo.vue'
 
 const { t } = useI18n()
 const showLogin = needsLogin()
+const { serviceName, activeLogoUrl } = useBrandingState()
+const { canViewWiki, canViewServices, canViewDuty } = usePermissionsState()
 
 const show = defineModel<boolean>('show', { default: false })
 
@@ -59,8 +64,8 @@ function onLogin() {
     >
       <template #header>
         <div class="nav-drawer__brand">
-          <DevBandLogo :size="28" class="nav-drawer__logo" />
-          <span>DevBand</span>
+          <DevBandLogo :size="28" :src="activeLogoUrl" :name="serviceName" class="nav-drawer__logo" />
+          <span>{{ serviceName }}</span>
         </div>
       </template>
 
@@ -76,6 +81,7 @@ function onLogin() {
         </button>
 
         <button
+          v-if="canViewWiki"
           type="button"
           class="nav-item"
           :class="{ 'nav-item--active': activeKey === 'wiki' }"
@@ -86,6 +92,7 @@ function onLogin() {
         </button>
 
         <button
+          v-if="canViewServices"
           type="button"
           class="nav-item"
           :class="{ 'nav-item--active': activeKey === 'services' }"
@@ -96,6 +103,7 @@ function onLogin() {
         </button>
 
         <button
+          v-if="canViewDuty"
           type="button"
           class="nav-item"
           :class="{ 'nav-item--active': activeKey === 'duty' }"

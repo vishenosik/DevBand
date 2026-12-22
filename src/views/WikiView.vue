@@ -39,7 +39,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { isMobile } = useMobileLayout()
-const { canEditWiki } = usePermissionsState()
+const { loaded, canViewWiki, canEditWiki } = usePermissionsState()
 const themeVars = useThemeVars()
 const wikiStyle = computed(() => ({
   '--wiki-text': themeVars.value.textColor1,
@@ -434,7 +434,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageLayout>
+  <AccessDenied v-if="loaded && !canViewWiki" />
+  <PageLayout v-else>
     <template #header>
       <div class="wiki-page-header" :style="wikiStyle">
         <button
@@ -523,7 +524,7 @@ onMounted(() => {
             </AppToolbarGroup>
           </AppToolbarReveal>
           <AppToolbarReveal
-            key="wiki-editor-host"
+            key="wiki.editor-host"
             :visible="Boolean(selectedDocumentId && !isMobile)"
           >
             <AppToolbarHost :host-id="WIKI_EDITOR_TOOLBAR_HOST_ID" />

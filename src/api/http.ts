@@ -1,4 +1,4 @@
-import { getAccessToken, getSubject, isAuthEnabled } from '@/auth/keycloak'
+import { getAccessToken, getSubject, isAuthEnabled } from '@/auth'
 import { getActiveLocale } from '@/i18n/locale'
 import { getClientId } from '@/lib/clientId'
 
@@ -17,4 +17,15 @@ export async function apiHeaders(extra?: HeadersInit): Promise<HeadersInit> {
   }
 
   return headers
+}
+
+/** WebSocket URL with access_token query when auth is on (browsers cannot set WS headers). */
+export async function wsURL(path = '/ws'): Promise<string> {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const base = `${protocol}//${location.host}${path}`
+  if (!isAuthEnabled()) return base
+  const token = await getAccessToken()
+  if (!token) return base
+  const sep = path.includes('?') ? '&' : '?'
+  return `${base}${sep}access_token=${encodeURIComponent(token)}`
 }

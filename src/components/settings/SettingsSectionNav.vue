@@ -2,7 +2,7 @@
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export type SettingsSectionId = 'notifications' | 'telegram' | 'appearance' | 'language'
+export type SettingsSectionId = 'notifications' | 'telegram' | 'appearance' | 'language' | 'account'
 
 export interface SettingsNavItem {
   id: SettingsSectionId

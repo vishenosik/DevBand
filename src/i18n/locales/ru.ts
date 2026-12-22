@@ -138,6 +138,11 @@ const ru: LocaleMessages<typeof en> = {
         info: 'Информация',
       },
     },
+    account: {
+      title: 'Аккаунт',
+      logoutDescription: 'Выйти из текущей сессии на этом устройстве.',
+      logout: 'Выйти',
+    },
   },
   status: {
     healthy: 'Активен',

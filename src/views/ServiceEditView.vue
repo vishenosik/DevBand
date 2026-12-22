@@ -7,6 +7,7 @@ import { AddOutline, CheckmarkOutline, CloseOutline } from '@vicons/ionicons5'
 import { AppToolbarButton } from '@app-toolbar'
 import PageLayout from '../components/base/PageLayout.vue'
 import ServiceForm from '../components/services/ServiceForm.vue'
+import { usePermissionsState } from '../composables/usePermissions'
 import type { useServices } from '../composables/useServices'
 
 const { t } = useI18n()
@@ -17,6 +18,7 @@ const { details, loading, loadingDetail, loadService, refresh } =
 
 const formRef = ref<InstanceType<typeof ServiceForm> | null>(null)
 const loadError = ref<string | null>(null)
+const { loaded, canEditServices } = usePermissionsState()
 
 const isCreate = computed(() => route.name === 'service-create')
 
@@ -34,10 +36,10 @@ const pageTitle = computed(() =>
 )
 
 watch(
-  () => (isCreate.value ? null : serviceId.value ?? null),
-  async (id) => {
+  () => [isCreate.value ? null : serviceId.value ?? null, canEditServices.value] as const,
+  async ([id, allowed]) => {
     loadError.value = null
-    if (!id) return
+    if (!id || !allowed) return
     try {
       await loadService(id)
     } catch (e) {
@@ -80,7 +82,8 @@ function onSubmit() {
 </script>
 
 <template>
-  <PageLayout>
+  <AccessDenied v-if="loaded && !canEditServices" />
+  <PageLayout v-else>
     <template #header>
       <n-h1 style="margin: 0">{{ pageTitle }}</n-h1>
     </template>

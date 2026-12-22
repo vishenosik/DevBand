@@ -137,6 +137,11 @@ const en = {
         info: 'Info',
       },
     },
+    account: {
+      title: 'Account',
+      logoutDescription: 'Sign out of the current session on this device.',
+      logout: 'Sign out',
+    },
   },
   status: {
     healthy: 'Healthy',

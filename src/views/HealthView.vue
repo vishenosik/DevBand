@@ -20,6 +20,7 @@ import PageLayout from '../components/base/PageLayout.vue'
 import GroupFormModal from '../components/services/GroupFormModal.vue'
 import ServicesAvailabilityChart from '../components/services/ServicesAvailabilityChart.vue'
 import { useMobileLayout } from '../composables/useMobileLayout'
+import { usePermissionsState } from '../composables/usePermissions'
 import { usePwaMode } from '../composables/usePwaMode'
 import {
   RANGE_SHORTCUT_FNS,
@@ -61,6 +62,7 @@ const deletingGroupId = ref<string | null>(null)
 const groupActionError = ref<string | null>(null)
 const { isPwa } = usePwaMode()
 const { isMobile } = useMobileLayout()
+const { loaded, canViewServices } = usePermissionsState()
 const themeVars = useThemeVars()
 
 const groupShellStyle = computed(() => ({
@@ -577,7 +579,8 @@ useEventListener(window, 'resize', () => {
 </script>
 
 <template>
-  <PageLayout>
+  <AccessDenied v-if="loaded && !canViewServices" />
+  <PageLayout v-else>
     <template #header>
       <n-h1 style="margin: 0">{{ $t('health.title') }}</n-h1>
     </template>

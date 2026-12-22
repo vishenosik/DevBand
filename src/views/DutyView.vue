@@ -29,6 +29,7 @@ import DutyDayDrawer from '../components/duty/DutyDayDrawer.vue'
 import DutyMemberFormModal from '../components/duty/DutyMemberFormModal.vue'
 import { fetchDutyCalendar } from '../api/duty'
 import { useMobileLayout } from '../composables/useMobileLayout'
+import { usePermissionsState } from '../composables/usePermissions'
 import { usePwaMode } from '../composables/usePwaMode'
 import type { useDuty } from '../composables/useDuty'
 import type { DutyCalendar, DutyDay, DutyMember } from '../types/duty'
@@ -56,7 +57,8 @@ const {
 
 const { isPwa } = usePwaMode()
 const { isMobile } = useMobileLayout()
-const canMutate = computed(() => !isPwa.value && !isMobile.value)
+const { loaded, canViewDuty, canEditDuty } = usePermissionsState()
+const canMutate = computed(() => canEditDuty.value && !isPwa.value && !isMobile.value)
 
 const visibleMonth = ref(startOfMonth(new Date()))
 const calendar = ref<DutyCalendar | null>(null)
@@ -150,8 +152,9 @@ async function loadCalendar() {
 }
 
 watch(
-  visibleMonth,
+  [visibleMonth, canViewDuty],
   () => {
+    if (!canViewDuty.value) return
     void loadCalendar()
   },
   { immediate: true },
@@ -166,9 +169,8 @@ watch(
 )
 
 onMounted(() => {
-  if (!members.value.length) {
-    void refreshMembers().catch(() => undefined)
-  }
+  if (!canViewDuty.value || members.value.length) return
+  void refreshMembers().catch(() => undefined)
 })
 
 function shiftMonth(delta: number) {
@@ -240,7 +242,8 @@ async function onMemberModalShowUpdate(value: boolean) {
 </script>
 
 <template>
-  <PageLayout>
+  <AccessDenied v-if="loaded && !canViewDuty" />
+  <PageLayout v-else>
     <template #header>
       <n-space align="center" :size="12">
         <n-icon

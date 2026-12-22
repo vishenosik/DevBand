@@ -1,4 +1,4 @@
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { fallbackError, t } from '../i18n'
 import {
   createServiceGroup,
@@ -99,9 +99,6 @@ export function useGroups() {
     error.value = null
   }
 
-  onMounted(() => {
-    void refresh()
-  })
 
   return {
     groups,
