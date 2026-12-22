@@ -408,6 +408,14 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
   cursor: pointer;
 }
 
+.wiki.editor--reader :deep(.tiptap .column-resize-handle) {
+  display: none;
+}
+
+.wiki.editor--reader :deep(.tiptap.resize-cursor) {
+  cursor: default;
+}
+
 .wiki.editor--reader :deep(.tiptap p.is-editor-empty:first-child::before) {
   content: none;
 }
@@ -603,8 +611,8 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 .wiki-editor__body :deep(.tiptap table) {
   border-collapse: collapse;
   table-layout: fixed;
-  width: 100% !important;
-  min-width: 100% !important;
+  width: 100%;
+  min-width: 100%;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
