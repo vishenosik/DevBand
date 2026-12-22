@@ -9,9 +9,10 @@ import {
   LogInOutline,
   SettingsOutline,
 } from '@vicons/ionicons5'
-import { login, needsLogin } from '../../auth/keycloak'
+import { login, needsLogin } from '../../auth'
 import type { MenuOption } from 'naive-ui'
 import { useBrandingState } from '../../composables/useBranding'
+import { usePermissionsState } from '../../composables/usePermissions'
 import DevBandLogo from './DevBandLogo.vue'
 
 const COLLAPSED_WIDTH = 60
@@ -30,6 +31,7 @@ const router = useRouter()
 const collapsed = ref(false)
 const showLogin = needsLogin()
 const { serviceName, activeLogoUrl } = useBrandingState()
+const { canViewWiki, canViewServices, canViewDuty } = usePermissionsState()
 
 const activeKey = computed(() => {
   if (route.path.startsWith('/settings')) return 'settings'
@@ -39,32 +41,40 @@ const activeKey = computed(() => {
   return null
 })
 
-const menuOptions = computed<MenuOption[]>(() => [
-  {
-    label: 'Вики',
-    key: 'wiki',
-    icon: () => h(NIcon, null, { default: () => h(BookOutline) }),
-    onClick: () => {
-      void router.replace('/wiki')
-    },
-  },
-  {
-    label: 'Сервисы',
-    key: 'services',
-    icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
-    onClick: () => {
-      void router.replace('/services')
-    },
-  },
-  {
-    label: 'Дежурства',
-    key: 'duty',
-    icon: () => h(NIcon, null, { default: () => h(CalendarOutline) }),
-    onClick: () => {
-      void router.replace('/duty')
-    },
-  },
-])
+const menuOptions = computed<MenuOption[]>(() => {
+  const items: MenuOption[] = []
+  if (canViewWiki.value) {
+    items.push({
+      label: 'Вики',
+      key: 'wiki',
+      icon: () => h(NIcon, null, { default: () => h(BookOutline) }),
+      onClick: () => {
+        void router.replace('/wiki')
+      },
+    })
+  }
+  if (canViewServices.value) {
+    items.push({
+      label: 'Сервисы',
+      key: 'services',
+      icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
+      onClick: () => {
+        void router.replace('/services')
+      },
+    })
+  }
+  if (canViewDuty.value) {
+    items.push({
+      label: 'Дежурства',
+      key: 'duty',
+      icon: () => h(NIcon, null, { default: () => h(CalendarOutline) }),
+      onClick: () => {
+        void router.replace('/duty')
+      },
+    })
+  }
+  return items
+})
 
 const footerMenuOptions = computed<MenuOption[]>(() => {
   const items: MenuOption[] = [

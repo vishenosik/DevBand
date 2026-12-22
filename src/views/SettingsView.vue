@@ -6,10 +6,12 @@ import {
   CloudUploadOutline,
   ColorPaletteOutline,
   ListOutline,
+  LogOutOutline,
   MoonOutline,
   NotificationsOutline,
   PaperPlaneOutline,
   RefreshOutline,
+  PersonOutline,
   SettingsOutline,
   SunnyOutline,
 } from '@vicons/ionicons5'
@@ -39,7 +41,7 @@ import {
   type TelegramBot,
   type TelegramChat,
 } from '../api/telegram'
-import { isAuthEnabled, isAuthenticated } from '../auth/keycloak'
+import { isAuthEnabled, isAuthenticated, logout } from '../auth'
 import { useBrandingState } from '../composables/useBranding'
 import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePermissionsState } from '../composables/usePermissions'
@@ -55,7 +57,7 @@ import {
   findPalettePreset,
 } from '../theme/palettes'
 
-const SETTINGS_SECTION_IDS = ['notifications', 'telegram', 'appearance'] as const
+const SETTINGS_SECTION_IDS = ['notifications', 'telegram', 'appearance', 'account'] as const
 const SETTINGS_SECTION_ALIASES: Record<string, SettingsSectionId> = {
   branding: 'appearance',
 }
@@ -113,6 +115,14 @@ const {
   clearAsset: clearBrandingAssetFile,
 } = useBrandingState()
 
+const authEnabled = isAuthEnabled()
+const loggedIn = isAuthenticated()
+const canUsePush = !authEnabled || loggedIn
+
+function onLogout() {
+  logout()
+}
+
 const navItems = computed<SettingsNavItem[]>(() => {
   const items: SettingsNavItem[] = [
     {
@@ -133,6 +143,13 @@ const navItems = computed<SettingsNavItem[]>(() => {
     label: 'Внешний вид',
     icon: ColorPaletteOutline,
   })
+  if (authEnabled && loggedIn) {
+    items.push({
+      id: 'account',
+      label: 'Аккаунт',
+      icon: PersonOutline,
+    })
+  }
   return items
 })
 
@@ -195,10 +212,6 @@ watch(
   },
   { immediate: true },
 )
-
-const authEnabled = isAuthEnabled()
-const loggedIn = isAuthenticated()
-const canUsePush = !authEnabled || loggedIn
 
 const pushSupported = isPushSupported()
 const pushEnabled = ref(isPushSubscribedLocally())
@@ -941,6 +954,18 @@ async function onClearBrandingAsset() {
               Изменения применяются сразу ко всему интерфейсу: кнопкам, ссылкам, статусам и
               акцентным элементам.
             </n-alert>
+          </n-space>
+        </div>
+
+        <div v-show="activeSection === 'account'" class="settings-panel">
+          <n-space vertical :size="12">
+            <n-text depth="3">Выйти из текущей сессии на этом устройстве.</n-text>
+            <n-button type="error" ghost @click="onLogout">
+              <template #icon>
+                <n-icon><LogOutOutline /></n-icon>
+              </template>
+              Выйти
+            </n-button>
           </n-space>
         </div>
       </section>

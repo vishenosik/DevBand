@@ -1,4 +1,4 @@
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import {
   createServiceGroup,
   deleteServiceGroup,
@@ -98,9 +98,6 @@ export function useGroups() {
     error.value = null
   }
 
-  onMounted(() => {
-    void refresh()
-  })
 
   return {
     groups,

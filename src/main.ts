@@ -1,7 +1,7 @@
 import { createApp } from 'vue'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App.vue'
-import { initAuth } from './auth/keycloak'
+import { initAuth } from './auth'
 import router from './router'
 import './styles.css'
 
