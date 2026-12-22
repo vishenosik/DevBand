@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AUTH_PROVIDER_KEYCLOAK } from '@/auth/types'
+import en from '@/i18n/locales/en'
 import { fetchAuthConfig } from './auth'
 
 describe('fetchAuthConfig', () => {
@@ -55,6 +56,6 @@ describe('fetchAuthConfig', () => {
       })),
     )
 
-    await expect(fetchAuthConfig()).rejects.toThrow('Не удалось получить настройки входа')
+    await expect(fetchAuthConfig()).rejects.toThrow(en.errors.authConfig)
   })
 })
