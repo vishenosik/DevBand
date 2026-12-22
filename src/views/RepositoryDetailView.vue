@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { formatDate } from '../utils/formatDate'
 import { ArrowBackOutline } from '@vicons/ionicons5'
 import type { useDashboard } from '../composables/useDashboard'
 
@@ -47,10 +48,6 @@ async function refresh() {
   }
 }
 
-function formatDate(iso: string) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('ru-RU')
-}
 </script>
 
 <template>
@@ -61,51 +58,51 @@ function formatDate(iso: string) {
         <template #icon>
           <n-icon><ArrowBackOutline /></n-icon>
         </template>
-        Назад к списку
+        {{ $t('common.backToList') }}
       </n-button>
     </n-space>
 
     <n-spin v-if="loading" style="width: 100%; padding: 48px 0">
-      <template #description>Загрузка…</template>
+      <template #description>{{ $t('repos.loading') }}</template>
     </n-spin>
 
     <template v-else-if="repo">
-      <n-card title="Информация о репозитории" style="margin-bottom: 24px">
+      <n-card :title="$t('repos.detailTitle')" style="margin-bottom: 24px">
         <n-descriptions :column="1" label-placement="left" bordered>
           <n-descriptions-item label="URL">
             <n-text class="mono">{{ repo.url }}</n-text>
           </n-descriptions-item>
-          <n-descriptions-item label="Ветка">
+          <n-descriptions-item :label="$t('repos.branch')">
             {{ repo.branch }}
           </n-descriptions-item>
-          <n-descriptions-item label="Язык">
+          <n-descriptions-item :label="$t('repos.language')">
             <n-tag :type="repo.type === 'golang' ? 'info' : 'success'" size="small">
               {{ repo.type === 'golang' ? 'Golang' : 'React' }}
             </n-tag>
           </n-descriptions-item>
-          <n-descriptions-item label="Версия">
+          <n-descriptions-item :label="$t('repos.version')">
             {{ repo.language_version || '—' }}
           </n-descriptions-item>
-          <n-descriptions-item v-if="repo.type === 'golang'" label="Пакет">
+          <n-descriptions-item v-if="repo.type === 'golang'" :label="$t('repos.package')">
             <n-text class="mono">{{ repo.pkg_version || '—' }}</n-text>
           </n-descriptions-item>
-          <n-descriptions-item label="Последний тег">
+          <n-descriptions-item :label="$t('repos.latestTag')">
             <n-text class="mono">{{ repo.latest_tag || '—' }}</n-text>
           </n-descriptions-item>
-          <n-descriptions-item label="Последний анализ">
+          <n-descriptions-item :label="$t('repos.lastAnalysis')">
             {{ formatDate(repo.last_analyzed_at) }}
           </n-descriptions-item>
-          <n-descriptions-item v-if="repo.error" label="Ошибка">
+          <n-descriptions-item v-if="repo.error" :label="$t('repos.error')">
             <n-text type="error">{{ repo.error }}</n-text>
           </n-descriptions-item>
         </n-descriptions>
       </n-card>
 
       <n-button type="primary" :loading="refreshing" @click="refresh">
-        Обновить анализ
+        {{ $t('repos.refreshAnalysis') }}
       </n-button>
     </template>
 
-    <n-empty v-else description="Репозиторий не найден." />
+    <n-empty v-else :description="$t('repos.notFound')" />
   </div>
 </template>

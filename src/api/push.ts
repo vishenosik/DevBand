@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { apiHeaders } from './http'
 
 const PUSH_SUBSCRIBED_KEY = 'devband.push.subscribed'
@@ -16,11 +17,11 @@ export async function fetchVapidPublicKey(): Promise<string> {
     headers: await apiHeaders(),
   })
   if (!res.ok) {
-    throw new Error('Не удалось получить VAPID-ключ')
+    throw new Error(String(t('errors.pushVapid')))
   }
   const data = (await res.json()) as { public_key: string }
   if (!data.public_key) {
-    throw new Error('VAPID-ключ отсутствует в ответе')
+    throw new Error(String(t('errors.pushVapidMissing')))
   }
   return data.public_key
 }
@@ -32,7 +33,7 @@ export async function savePushSubscription(subscription: PushSubscriptionPayload
     body: JSON.stringify(subscription),
   })
   if (!res.ok) {
-    throw new Error('Не удалось сохранить подписку на уведомления')
+    throw new Error(String(t('errors.pushSubscribeSave')))
   }
 }
 
@@ -43,7 +44,7 @@ export async function deletePushSubscription(endpoint: string): Promise<void> {
     body: JSON.stringify({ endpoint }),
   })
   if (!res.ok) {
-    throw new Error('Не удалось удалить подписку на уведомления')
+    throw new Error(String(t('errors.pushUnsubscribe')))
   }
 }
 
@@ -73,7 +74,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 function toSubscriptionPayload(subscription: PushSubscription): PushSubscriptionPayload {
   const json = subscription.toJSON()
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
-    throw new Error('Некорректная Push-подписка')
+    throw new Error(String(t('errors.pushInvalid')))
   }
   return {
     endpoint: json.endpoint,
@@ -123,12 +124,12 @@ async function ensurePushSubscription(
 
 export async function subscribeToPush(): Promise<void> {
   if (!isPushSupported()) {
-    throw new Error('Push-уведомления не поддерживаются в этом браузере')
+    throw new Error(String(t('errors.pushUnsupported')))
   }
 
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') {
-    throw new Error('Разрешение на уведомления не выдано')
+    throw new Error(String(t('errors.pushPermission')))
   }
 
   const registration = await navigator.serviceWorker.ready

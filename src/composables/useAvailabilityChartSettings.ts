@@ -26,16 +26,20 @@ export function defaultRange(): DateRange {
   return [to - DEFAULT_RANGE_MS, to]
 }
 
-export const RANGE_SHORTCUTS: Record<string, () => DateRange> = {
-  'Последний час': () => {
+export const RANGE_SHORTCUT_IDS = ['lastHour', 'last24Hours', 'last7Days'] as const
+
+export type RangeShortcutId = (typeof RANGE_SHORTCUT_IDS)[number]
+
+export const RANGE_SHORTCUT_FNS: Record<RangeShortcutId, () => DateRange> = {
+  lastHour: () => {
     const to = Date.now()
     return [to - 60 * 60_000, to]
   },
-  '24 часа': () => {
+  last24Hours: () => {
     const to = Date.now()
     return [to - DEFAULT_RANGE_MS, to]
   },
-  '7 дней': () => {
+  last7Days: () => {
     const to = Date.now()
     return [to - MAX_RANGE_MS, to]
   },

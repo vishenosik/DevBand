@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Component } from 'vue'
 import type { Editor } from '@tiptap/vue-3'
 import { NIcon, useThemeVars } from 'naive-ui'
@@ -75,6 +76,8 @@ const emit = defineEmits<{
   importMarkdown: []
   exportMarkdown: []
 }>()
+
+const { t } = useI18n()
 
 const themeVars = useThemeVars()
 const tick = ref(0)
@@ -245,82 +248,82 @@ function item(
 const formattingOptions = computed<DropdownOption[]>(() => [
   item(
     'h1',
-    'Заголовок 1',
+    t('wiki.heading1'),
     renderGlyph('H1', isActive('heading', { level: 1 }), { fontWeight: '800', fontSize: '11px' }),
     isActive('heading', { level: 1 }),
     SHORTCUTS.h1,
   ),
   item(
     'h2',
-    'Заголовок 2',
+    t('wiki.heading2'),
     renderGlyph('H2', isActive('heading', { level: 2 }), { fontWeight: '700', fontSize: '11px' }),
     isActive('heading', { level: 2 }),
     SHORTCUTS.h2,
   ),
   item(
     'h3',
-    'Заголовок 3',
+    t('wiki.heading3'),
     renderGlyph('H3', isActive('heading', { level: 3 }), { fontWeight: '600', fontSize: '11px' }),
     isActive('heading', { level: 3 }),
     SHORTCUTS.h3,
   ),
   { type: 'divider', key: 'fmt-div' },
-  item('paragraph', 'Текст', TextOutline, isActive('paragraph') && !isActive('heading')),
-  item('codeBlock', 'Код', CodeSlashOutline, isActive('codeBlock'), SHORTCUTS.codeBlock),
-  item('hr', 'Разделитель', RemoveOutline, false),
+  item('paragraph', t('wiki.paragraph'), TextOutline, isActive('paragraph') && !isActive('heading')),
+  item('codeBlock', t('wiki.code'), CodeSlashOutline, isActive('codeBlock'), SHORTCUTS.codeBlock),
+  item('hr', t('wiki.divider'), RemoveOutline, false),
 ])
 
 const marksOptions = computed<DropdownOption[]>(() => [
   item(
     'bold',
-    'Жирный',
+    t('wiki.bold'),
     renderGlyph('B', isActive('bold'), { fontWeight: '800' }),
     isActive('bold'),
     SHORTCUTS.bold,
   ),
   item(
     'italic',
-    'Курсив',
+    t('wiki.italic'),
     renderGlyph('I', isActive('italic'), { fontStyle: 'italic' }),
     isActive('italic'),
     SHORTCUTS.italic,
   ),
   item(
     'strike',
-    'Зачёркнутый',
+    t('wiki.strike'),
     renderGlyph('S', isActive('strike'), { textDecoration: 'line-through' }),
     isActive('strike'),
     SHORTCUTS.strike,
   ),
   item(
     'underline',
-    'Подчёркнутый',
+    t('wiki.underline'),
     renderGlyph('U', isActive('underline'), { textDecoration: 'underline' }),
     isActive('underline'),
     SHORTCUTS.underline,
   ),
-  item('link', 'Ссылка', LinkOutline, isActive('link')),
-  item('highlight', 'Выделение', ColorFillOutline, isActive('highlight'), SHORTCUTS.highlight),
+  item('link', t('wiki.link'), LinkOutline, isActive('link')),
+  item('highlight', t('wiki.highlight'), ColorFillOutline, isActive('highlight'), SHORTCUTS.highlight),
 ])
 
 const listOptions = computed<DropdownOption[]>(() => [
   item(
     'orderedList',
-    'Нумерованный список',
+    t('wiki.orderedList'),
     ListCircleOutline,
     isActive('orderedList'),
     SHORTCUTS.orderedList,
   ),
   item(
     'bulletList',
-    'Маркированный список',
+    t('wiki.bulletList'),
     ListOutline,
     isActive('bulletList'),
     SHORTCUTS.bulletList,
   ),
   item(
     'taskList',
-    'Чек-лист',
+    t('wiki.taskList'),
     CheckboxOutline,
     isActive('taskList'),
     SHORTCUTS.taskList,
@@ -329,45 +332,45 @@ const listOptions = computed<DropdownOption[]>(() => [
 
 const tableOptions = computed<DropdownOption[]>(() => {
   if (!inTable()) {
-    return [item('table', 'Вставить таблицу', GridOutline, false)]
+    return [item('table', t('wiki.insertTable'), GridOutline, false)]
   }
 
   return [
-    item('addRowBefore', 'Строка выше', AddOutline, false, undefined, {
+    item('addRowBefore', t('wiki.rowAbove'), AddOutline, false, undefined, {
       disabled: !canTable('addRowBefore'),
     }),
-    item('addRowAfter', 'Строка ниже', AddOutline, false, undefined, {
+    item('addRowAfter', t('wiki.rowBelow'), AddOutline, false, undefined, {
       disabled: !canTable('addRowAfter'),
     }),
-    item('deleteRow', 'Удалить строку', RemoveOutline, false, undefined, {
+    item('deleteRow', t('wiki.deleteRow'), RemoveOutline, false, undefined, {
       disabled: !canTable('deleteRow'),
     }),
     { type: 'divider', key: 'table-row-div' },
-    item('addColumnBefore', 'Столбец слева', AddOutline, false, undefined, {
+    item('addColumnBefore', t('wiki.columnLeft'), AddOutline, false, undefined, {
       disabled: !canTable('addColumnBefore'),
     }),
-    item('addColumnAfter', 'Столбец справа', AddOutline, false, undefined, {
+    item('addColumnAfter', t('wiki.columnRight'), AddOutline, false, undefined, {
       disabled: !canTable('addColumnAfter'),
     }),
-    item('deleteColumn', 'Удалить столбец', RemoveOutline, false, undefined, {
+    item('deleteColumn', t('wiki.deleteColumn'), RemoveOutline, false, undefined, {
       disabled: !canTable('deleteColumn'),
     }),
     { type: 'divider', key: 'table-del-div' },
-    item('table', 'Удалить таблицу', TrashOutline, true, undefined, {
+    item('table', t('wiki.deleteTable'), TrashOutline, true, undefined, {
       disabled: !canTable('deleteTable'),
     }),
   ]
 })
 
 const mediaOptions = computed<DropdownOption[]>(() => [
-  item('photo', 'Фото', ImageOutline, isActive('image')),
-  item('file', 'Файл', DocumentAttachOutline, false),
+  item('photo', t('wiki.photo'), ImageOutline, isActive('image')),
+  item('file', t('wiki.file'), DocumentAttachOutline, false),
 ])
 
 const groups = computed(() => [
   {
     key: 'marks',
-    label: 'Форматирование',
+    label: t('wiki.formatting'),
     icon: null,
     active:
       isActive('heading', { level: 1 })
@@ -378,7 +381,7 @@ const groups = computed(() => [
   },
   {
     key: 'text_styles',
-    label: 'Стиль текста',
+    label: t('wiki.textStyle'),
     icon: null,
     active:
       isActive('bold')
@@ -391,21 +394,21 @@ const groups = computed(() => [
   },
   {
     key: 'lists',
-    label: 'Списки',
+    label: t('wiki.lists'),
     icon: ListOutline,
     active: isActive('orderedList') || isActive('bulletList') || isActive('taskList'),
     options: listOptions.value,
   },
   {
     key: 'table',
-    label: 'Таблица',
+    label: t('wiki.table'),
     icon: GridOutline,
     active: inTable(),
     options: tableOptions.value,
   },
   {
     key: 'media',
-    label: 'Медиа',
+    label: t('wiki.media'),
     icon: AttachOutline,
     active: isActive('image'),
     options: mediaOptions.value,
@@ -499,11 +502,11 @@ function onSelect(key: string | number) {
     :mode="floating ? 'float' : 'expand'"
     :style="toolbarStyle"
   >
-    <AppToolbarGroup aria-label="Отмена и повтор">
+    <AppToolbarGroup :aria-label="t('wiki.undoRedo')">
       <AppToolbarButton
         :disabled="!canUndo()"
-        :aria-label="withShortcut('Отменить', SHORTCUTS.undo)"
-        :title="withShortcut('Отменить', SHORTCUTS.undo)"
+        :aria-label="withShortcut(t('wiki.undo'), SHORTCUTS.undo)"
+        :title="withShortcut(t('wiki.undo'), SHORTCUTS.undo)"
         @click="chain()?.undo().run()"
       >
         <template #icon>
@@ -512,8 +515,8 @@ function onSelect(key: string | number) {
       </AppToolbarButton>
       <AppToolbarButton
         :disabled="!canRedo()"
-        :aria-label="withShortcut('Повторить', SHORTCUTS.redo)"
-        :title="withShortcut('Повторить', SHORTCUTS.redo)"
+        :aria-label="withShortcut(t('wiki.redo'), SHORTCUTS.redo)"
+        :title="withShortcut(t('wiki.redo'), SHORTCUTS.redo)"
         @click="chain()?.redo().run()"
       >
         <template #icon>
@@ -522,7 +525,7 @@ function onSelect(key: string | number) {
       </AppToolbarButton>
     </AppToolbarGroup>
 
-    <AppToolbarGroup role="toolbar" aria-label="Форматирование">
+    <AppToolbarGroup role="toolbar" :aria-label="t('wiki.formatting')">
       <n-dropdown
         v-for="group in groups"
         :key="group.key"
@@ -550,8 +553,8 @@ function onSelect(key: string | number) {
         </AppToolbarButton>
       </n-dropdown>
       <AppToolbarButton
-        aria-label="Импорт Markdown"
-        title="Импорт Markdown"
+        :aria-label="t('wiki.importMarkdown')"
+        :title="t('wiki.importMarkdown')"
         @click="emit('importMarkdown')"
       >
         <template #icon>
@@ -559,8 +562,8 @@ function onSelect(key: string | number) {
         </template>
       </AppToolbarButton>
       <AppToolbarButton
-        aria-label="Экспорт Markdown"
-        title="Экспорт Markdown"
+        :aria-label="t('wiki.exportMarkdown')"
+        :title="t('wiki.exportMarkdown')"
         @click="emit('exportMarkdown')"
       >
         <template #icon>

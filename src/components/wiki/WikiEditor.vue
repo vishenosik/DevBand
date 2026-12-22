@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { fallbackError } from '../../i18n'
 import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
@@ -41,6 +43,7 @@ const emit = defineEmits<{
   'markdown-error': [message: string]
 }>()
 
+const { t } = useI18n()
 const themeVars = useThemeVars()
 const { isMobile } = useMobileLayout()
 const { isOpen: keyboardOpen, inset: keyboardInset } = useVirtualKeyboard()
@@ -86,7 +89,7 @@ const editor = useEditor({
       },
     }),
     Placeholder.configure({
-      placeholder: 'Начните писать…',
+      placeholder: () => t('wiki.editorPlaceholder'),
     }),
     Highlight,
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -181,7 +184,7 @@ function flushSave() {
   if (!props.editable || !instance || instance.isDestroyed) return
   emit('save', {
     id: props.document.id,
-    title: title.value.trim() || 'Без названия',
+    title: title.value.trim() || t('common.untitled'),
     content: instance.getJSON(),
   })
 }
@@ -211,7 +214,7 @@ function onTitleArrowDown(event: KeyboardEvent) {
 }
 
 function onTitleBlur() {
-  const next = title.value.trim() || 'Без названия'
+  const next = title.value.trim() || t('common.untitled')
   if (title.value !== next) title.value = next
   flushSave()
 }
@@ -241,7 +244,7 @@ async function onMarkdownFileChange(event: Event) {
   } catch (error) {
     emit(
       'markdown-error',
-      error instanceof Error ? error.message : 'Не удалось импортировать Markdown',
+      fallbackError(error, 'wiki.importError'),
     )
   }
 }
@@ -254,7 +257,7 @@ function exportMarkdown() {
     downloadWikiMarkdown(markdown, wikiMarkdownFileName(title.value))
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Не удалось экспортировать Markdown'
+      fallbackError(error, 'wiki.exportError')
     emit('markdown-error', message)
   }
 }
@@ -357,15 +360,15 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
         class="wiki-editor__title"
         rows="1"
         maxlength="200"
-        placeholder="Без названия"
-        aria-label="Название документа"
+        :placeholder="$t('common.untitled')"
+        :aria-label="$t('wiki.documentTitleAria')"
         @input="onTitleInput"
         @keydown.enter.prevent="focusEditor"
         @keydown.down="onTitleArrowDown"
         @blur="onTitleBlur"
       />
       <h1 v-else class="wiki-editor__title wiki-editor__title--reader">
-        {{ title || 'Без названия' }}
+        {{ title || $t('common.untitled') }}
       </h1>
       <EditorContent :editor="editor" />
     </div>
