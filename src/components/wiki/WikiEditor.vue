@@ -8,7 +8,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import Image from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
+import { TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import TaskItem from '@tiptap/extension-task-item'
 import TaskList from '@tiptap/extension-task-list'
 import TextAlign from '@tiptap/extension-text-align'
@@ -25,6 +25,7 @@ import {
   wikiMarkdownAcceptTypes,
   wikiMarkdownFileName,
 } from '../../utils/wikiMarkdown'
+import { WikiTable, wikiTableOptions } from '../../utils/wikiTable'
 import { insertWikiMedia, openWikiLink } from '../../utils/wikiMedia'
 import { MediaDropZone } from './mediaDropZone'
 import WikiEditorToolbar from './WikiEditorToolbar.vue'
@@ -97,10 +98,7 @@ const editor = useEditor({
     TaskItem.configure({ nested: true }),
     Image.configure({ inline: false, allowBase64: false }),
     MediaDropZone,
-    Table.configure({
-      resizable: true,
-      lastColumnResizable: false,
-    }),
+    WikiTable.configure(wikiTableOptions),
     TableRow,
     TableHeader,
     TableCell,
@@ -427,6 +425,14 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
   cursor: default;
 }
 
+.wiki.editor--reader :deep(.tiptap .column-resize-handle) {
+  display: none;
+}
+
+.wiki.editor--reader :deep(.tiptap.resize-cursor) {
+  cursor: default;
+}
+
 .wiki.editor--reader :deep(.tiptap p.is-editor-empty:first-child::before) {
   content: none;
 }
@@ -562,8 +568,8 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 .wiki-editor__body :deep(.tiptap table) {
   border-collapse: collapse;
   table-layout: fixed;
-  width: 100% !important;
-  min-width: 100% !important;
+  width: 100%;
+  min-width: 100%;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
