@@ -1,4 +1,5 @@
 import { type PublicAuthConfig } from '@/auth/types'
+import { t } from '@/i18n'
 
 export type { PublicAuthConfig }
 
@@ -13,7 +14,7 @@ type AuthConfigResponse = {
 export async function fetchAuthConfig(): Promise<PublicAuthConfig> {
   const res = await fetch('/api/service/auth')
   if (!res.ok) {
-    throw new Error('Не удалось получить настройки входа')
+    throw new Error(String(t('errors.authConfig')))
   }
   const data = (await res.json()) as AuthConfigResponse
   return {

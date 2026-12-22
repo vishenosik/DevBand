@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { fallbackError, t } from '../i18n'
 import {
   clearDuty as clearDutyRequest,
   clearDutyWeek as clearDutyWeekRequest,
@@ -81,7 +82,7 @@ export function useDuty() {
       today.value = nextToday
       error.value = null
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Не удалось загрузить график дежурств'
+      error.value = fallbackError(err, 'errors.dutyLoad')
       console.error('Failed to load duty schedule', err)
     } finally {
       loading.value = false
@@ -94,7 +95,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.member) {
-      throw new Error('Сотрудник не был создан')
+      throw new Error(String(t('errors.dutyMemberNotCreated')))
     }
     upsertMember(result.member)
     error.value = null
@@ -107,7 +108,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.member) {
-      throw new Error('Сотрудник не был обновлён')
+      throw new Error(String(t('errors.dutyMemberNotUpdated')))
     }
     upsertMember(result.member)
     error.value = null
@@ -121,7 +122,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.success) {
-      throw new Error('Не удалось удалить сотрудника')
+      throw new Error(String(t('errors.dutyMemberNotDeleted')))
     }
     members.value = members.value.filter((item) => item.id !== id)
     error.value = null
@@ -134,7 +135,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.day) {
-      throw new Error('Не удалось назначить дежурство')
+      throw new Error(String(t('errors.dutyAssign')))
     }
     error.value = null
     await refreshToday()
@@ -147,7 +148,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.day) {
-      throw new Error('Не удалось снять дежурство')
+      throw new Error(String(t('errors.dutyUnassign')))
     }
     error.value = null
     await refreshToday()
@@ -160,7 +161,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.calendar) {
-      throw new Error('Не удалось назначить дежурство на неделю')
+      throw new Error(String(t('errors.dutyAssignWeek')))
     }
     error.value = null
     await refreshToday()
@@ -173,7 +174,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.calendar) {
-      throw new Error('Не удалось снять дежурство на неделю')
+      throw new Error(String(t('errors.dutyUnassignWeek')))
     }
     error.value = null
     await refreshToday()
@@ -186,7 +187,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.calendar) {
-      throw new Error('Не удалось поменять дежурства')
+      throw new Error(String(t('errors.dutySwap')))
     }
     error.value = null
     await refreshToday()
@@ -199,7 +200,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.calendar) {
-      throw new Error('Не удалось сохранить отпуск')
+      throw new Error(String(t('errors.dutyVacationSave')))
     }
     error.value = null
     await refreshToday()
@@ -212,7 +213,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.calendar) {
-      throw new Error('Не удалось снять отпуск')
+      throw new Error(String(t('errors.dutyVacationClear')))
     }
     error.value = null
     await refreshToday()
@@ -225,7 +226,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.day) {
-      throw new Error('Не удалось отметить праздник')
+      throw new Error(String(t('errors.dutyHolidaySet')))
     }
     error.value = null
     await refreshToday()
@@ -238,7 +239,7 @@ export function useDuty() {
       throw new Error(formatPayloadErrors(result.errors))
     }
     if (!result.day) {
-      throw new Error('Не удалось снять праздник')
+      throw new Error(String(t('errors.dutyHolidayClear')))
     }
     error.value = null
     await refreshToday()

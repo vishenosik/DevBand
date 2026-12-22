@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { DeletePayload, UserError } from './services'
 
 export type DutyMemberRole = 'DEV' | 'QA'
@@ -120,7 +121,7 @@ export function dutyRoleLabel(role: DutyMemberRole): string {
     case 'QA':
       return 'QA'
     default:
-      return 'Разработчик'
+      return String(t('duty.developer'))
   }
 }
 

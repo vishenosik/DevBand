@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useThemeVars } from 'naive-ui'
 import {
   CloudUploadOutline,
   ColorPaletteOutline,
+  LanguageOutline,
   ListOutline,
   LogOutOutline,
   MoonOutline,
@@ -42,7 +44,9 @@ import {
   type TelegramChat,
 } from '../api/telegram'
 import { isAuthEnabled, isAuthenticated, logout } from '../auth'
+import { useLocale } from '../composables/useLocale'
 import { useBrandingState } from '../composables/useBranding'
+import { fallbackError } from '../i18n'
 import { useMobileLayout } from '../composables/useMobileLayout'
 import { usePermissionsState } from '../composables/usePermissions'
 import { THEME_BODY_COLORS, useTheme } from '../composables/useTheme'
@@ -57,7 +61,13 @@ import {
   findPalettePreset,
 } from '../theme/palettes'
 
-const SETTINGS_SECTION_IDS = ['notifications', 'telegram', 'appearance', 'account'] as const
+const SETTINGS_SECTION_IDS = [
+  'notifications',
+  'telegram',
+  'appearance',
+  'language',
+  'account',
+] as const
 const SETTINGS_SECTION_ALIASES: Record<string, SettingsSectionId> = {
   branding: 'appearance',
 }
@@ -73,6 +83,15 @@ function resolveSettingsSectionId(value: string | undefined): SettingsSectionId 
   }
   return undefined
 }
+
+const { t } = useI18n()
+const {
+  preference: localePreference,
+  browserLocale,
+  setPreference: setLocalePreference,
+  locales: appLocales,
+  nativeNames,
+} = useLocale()
 
 const route = useRoute()
 const router = useRouter()
@@ -127,26 +146,33 @@ const navItems = computed<SettingsNavItem[]>(() => {
   const items: SettingsNavItem[] = [
     {
       id: 'notifications',
-      label: 'Уведомления',
+      label: t('settings.notifications.title'),
       icon: NotificationsOutline,
     },
   ]
   if (canTelegramSettings.value) {
     items.push({
       id: 'telegram',
-      label: 'Telegram',
+      label: t('settings.telegram.title'),
       icon: PaperPlaneOutline,
     })
   }
-  items.push({
-    id: 'appearance',
-    label: 'Внешний вид',
-    icon: ColorPaletteOutline,
-  })
+  items.push(
+    {
+      id: 'appearance',
+      label: t('settings.appearance.title'),
+      icon: ColorPaletteOutline,
+    },
+    {
+      id: 'language',
+      label: t('settings.language.title'),
+      icon: LanguageOutline,
+    },
+  )
   if (authEnabled && loggedIn) {
     items.push({
       id: 'account',
-      label: 'Аккаунт',
+      label: t('settings.account.title'),
       icon: PersonOutline,
     })
   }
@@ -176,7 +202,7 @@ const activeSection = computed<SettingsSectionId>(() => {
 })
 
 const activeSectionLabel = computed(
-  () => navItems.value.find((item) => item.id === activeSection.value)?.label ?? 'Настройки',
+  () => navItems.value.find((item) => item.id === activeSection.value)?.label ?? t('settings.title'),
 )
 
 function selectSection(id: SettingsSectionId) {
@@ -264,7 +290,7 @@ async function onPushToggle(value: boolean) {
       pushEnabled.value = false
     }
   } catch (e) {
-    pushError.value = e instanceof Error ? e.message : 'Ошибка настройки уведомлений'
+    pushError.value = fallbackError(e, 'settings.notifications.error')
     pushEnabled.value = await syncPushSubscriptionState().catch(() => false)
   } finally {
     pushLoading.value = false
@@ -307,7 +333,7 @@ async function loadTelegram() {
     dutyTemplateEnabled.value = dutyTemplate?.enabled ?? true
     dutyPreview.value = ''
   } catch (e) {
-    telegramError.value = e instanceof Error ? e.message : 'Ошибка загрузки Telegram'
+    telegramError.value = fallbackError(e, 'settings.telegram.loadError')
   } finally {
     telegramLoading.value = false
   }
@@ -320,7 +346,7 @@ async function onValidateTelegramBot() {
   try {
     telegramBot.value = await validateTelegramBot()
   } catch (e) {
-    telegramError.value = e instanceof Error ? e.message : 'Не удалось проверить бота'
+    telegramError.value = fallbackError(e, 'settings.telegram.validateError')
   } finally {
     telegramValidating.value = false
   }
@@ -332,7 +358,7 @@ async function onToggleChat(chat: TelegramChat, enabled: boolean) {
     const saved = await setTelegramChatEnabled(chat.id, enabled)
     telegramChats.value = telegramChats.value.map((item) => (item.id === saved.id ? saved : item))
   } catch (e) {
-    telegramError.value = e instanceof Error ? e.message : 'Ошибка изменения чата'
+    telegramError.value = fallbackError(e, 'settings.telegram.chatUpdateError')
   }
 }
 
@@ -342,7 +368,7 @@ async function onDeleteChat(id: string) {
     await deleteTelegramChat(id)
     telegramChats.value = telegramChats.value.filter((item) => item.id !== id)
   } catch (e) {
-    telegramError.value = e instanceof Error ? e.message : 'Ошибка удаления чата'
+    telegramError.value = fallbackError(e, 'settings.telegram.chatDeleteError')
   }
 }
 
@@ -358,7 +384,7 @@ async function onSaveTelegramTemplate() {
     telegramTemplateBody.value = saved.body
     telegramTemplateEnabled.value = saved.enabled
   } catch (e) {
-    telegramError.value = e instanceof Error ? e.message : 'Ошибка сохранения шаблона'
+    telegramError.value = fallbackError(e, 'settings.telegram.templateSaveError')
   } finally {
     telegramSaving.value = false
   }
@@ -370,7 +396,7 @@ async function onPreviewTelegramTemplate() {
   try {
     telegramPreview.value = await previewTelegramTemplate(telegramTemplateBody.value)
   } catch (e) {
-    telegramError.value = e instanceof Error ? e.message : 'Ошибка превью шаблона'
+    telegramError.value = fallbackError(e, 'settings.telegram.templatePreviewError')
   } finally {
     telegramPreviewLoading.value = false
   }
@@ -389,7 +415,7 @@ async function onSaveDutyTemplate() {
     dutyTemplateBody.value = saved.body
     dutyTemplateEnabled.value = saved.enabled
   } catch (e) {
-    telegramError.value = e instanceof Error ? e.message : 'Ошибка сохранения шаблона дежурства'
+    telegramError.value = fallbackError(e, 'settings.telegram.dutyTemplateSaveError')
   } finally {
     dutySaving.value = false
   }
@@ -401,7 +427,7 @@ async function onPreviewDutyTemplate() {
   try {
     dutyPreview.value = await previewTelegramTemplate(dutyTemplateBody.value, DUTY_TEMPLATE_PURPOSE)
   } catch (e) {
-    telegramError.value = e instanceof Error ? e.message : 'Ошибка превью шаблона дежурства'
+    telegramError.value = fallbackError(e, 'settings.telegram.dutyTemplatePreviewError')
   } finally {
     dutyPreviewLoading.value = false
   }
@@ -509,6 +535,12 @@ async function onClearBrandingAsset() {
     brandingError.value = e instanceof Error ? e.message : 'Не удалось сбросить изображение'
   }
 }
+
+function onLocalePreference(value: string | number) {
+  if (value === 'system' || value === 'en' || value === 'ru') {
+    setLocalePreference(value)
+  }
+}
 </script>
 
 <template>
@@ -523,15 +555,15 @@ async function onClearBrandingAsset() {
           >
             <SettingsOutline />
           </n-icon>
-          <n-h1 style="margin: 0">Настройки</n-h1>
+          <n-h1 style="margin: 0">{{ $t('settings.title') }}</n-h1>
         </div>
         <AppToolbarRail centered class="settings-page-header__toolbar">
-          <AppToolbarGroup aria-label="Разделы">
+          <AppToolbarGroup :aria-label="$t('common.sections')">
             <AppToolbarButton
               :type="isNavShown ? 'primary' : 'default'"
               :aria-pressed="isNavShown"
-              :aria-label="isNavShown ? 'Скрыть разделы' : 'Показать разделы'"
-              :title="isNavShown ? 'Скрыть разделы' : 'Показать разделы'"
+              :aria-label="isNavShown ? $t('common.hideSections') : $t('common.showSections')"
+              :title="isNavShown ? $t('common.hideSections') : $t('common.showSections')"
               @click="toggleNav"
             >
               <template #icon>
@@ -564,16 +596,15 @@ async function onClearBrandingAsset() {
         <div v-show="activeSection === 'notifications'" class="settings-panel">
           <n-space vertical :size="12">
             <n-text depth="3">
-              Получать push-уведомления после порога ошибок подряд, не чаще одного раза на инцидент.
-              Работает в установленном PWA и в браузере при выданном разрешении.
+              {{ $t('settings.notifications.description') }}
             </n-text>
 
             <n-alert v-if="!pushSupported" type="warning" :bordered="false">
-              Этот браузер не поддерживает Web Push.
+              {{ $t('settings.notifications.unsupported') }}
             </n-alert>
 
             <n-space v-else align="center" justify="space-between">
-              <n-text>Push-уведомления о статусе</n-text>
+              <n-text>{{ $t('settings.notifications.toggle') }}</n-text>
               <n-switch
                 :value="pushEnabled"
                 :loading="pushLoading"
@@ -591,22 +622,24 @@ async function onClearBrandingAsset() {
           <n-spin :show="telegramLoading">
             <n-space vertical :size="12">
               <n-text depth="3">
-                Токен бота задаётся только в окружении сервера
-                (<n-text code>TELEGRAM_BOT_TOKEN</n-text>) и в интерфейс не передаётся. Напишите
-                боту
-                <n-text code>/start &lt;ключ&gt;</n-text>, чтобы подписаться. Ключ тоже задаётся в
-                окружении и в интерфейсе не показывается. В группах бот видит команды, если privacy
-                mode выключен у BotFather или бота добавили как администратора.
+                <i18n-t keypath="settings.telegram.intro" tag="span">
+                  <template #token>
+                    <n-text code>TELEGRAM_BOT_TOKEN</n-text>
+                  </template>
+                  <template #start>
+                    <n-text code>{{ $t('settings.telegram.startCommand') }}</n-text>
+                  </template>
+                </i18n-t>
               </n-text>
 
               <n-alert v-if="telegramBot && !telegramBot.configured" type="warning" :bordered="false">
-                Токен бота не задан в окружении сервера. Уведомления и проверка бота недоступны.
+                {{ $t('settings.telegram.notConfigured') }}
               </n-alert>
 
               <n-alert v-else-if="telegramBot?.configured" type="success" :bordered="false">
-                Токен бота задан в окружении сервера
+                {{ $t('settings.telegram.configured') }}
                 <template v-if="telegramBot.bot_username">
-                  · проверен как @{{ telegramBot.bot_username }}
+                  {{ $t('settings.telegram.verifiedAs', { username: telegramBot.bot_username }) }}
                 </template>
               </n-alert>
 
@@ -615,18 +648,18 @@ async function onClearBrandingAsset() {
                 :loading="telegramValidating"
                 @click="onValidateTelegramBot"
               >
-                Проверить бота
+                {{ $t('settings.telegram.validate') }}
               </n-button>
 
               <n-divider />
 
-              <n-text strong>Чаты</n-text>
-              <n-empty v-if="!telegramChats.length" description="Пока никто не подписался через /start" />
+              <n-text strong>{{ $t('settings.telegram.chats') }}</n-text>
+              <n-empty v-if="!telegramChats.length" :description="$t('settings.telegram.chatsEmpty')" />
               <n-table v-else :bordered="false" :single-line="false">
                 <thead>
                   <tr>
-                    <th>Чат</th>
-                    <th>Включён</th>
+                    <th>{{ $t('settings.telegram.chat') }}</th>
+                    <th>{{ $t('common.enabled') }}</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -644,7 +677,7 @@ async function onClearBrandingAsset() {
                     </td>
                     <td>
                       <n-button size="small" quaternary type="error" @click="onDeleteChat(chat.id)">
-                        Удалить
+                        {{ $t('common.delete') }}
                       </n-button>
                     </td>
                   </tr>
@@ -653,24 +686,24 @@ async function onClearBrandingAsset() {
 
               <n-divider />
 
-              <n-text strong>Шаблон уведомления</n-text>
+              <n-text strong>{{ $t('settings.telegram.notificationTemplate') }}</n-text>
               <n-space align="center" justify="space-between">
-                <n-text>Шаблон включён</n-text>
+                <n-text>{{ $t('settings.telegram.templateEnabled') }}</n-text>
                 <n-switch v-model:value="telegramTemplateEnabled" />
               </n-space>
               <n-input
                 v-model:value="telegramTemplateBody"
                 type="textarea"
                 :rows="8"
-                placeholder="Go text/template"
+                :placeholder="$t('settings.telegram.templatePlaceholder')"
                 class="mono"
               />
               <n-space>
                 <n-button :loading="telegramSaving" @click="onSaveTelegramTemplate">
-                  Сохранить шаблон
+                  {{ $t('settings.telegram.saveTemplate') }}
                 </n-button>
                 <n-button :loading="telegramPreviewLoading" @click="onPreviewTelegramTemplate">
-                  Превью
+                  {{ $t('common.preview') }}
                 </n-button>
               </n-space>
               <n-alert v-if="telegramPreview" type="info" :bordered="false">
@@ -679,29 +712,34 @@ async function onClearBrandingAsset() {
 
               <n-divider />
 
-              <n-text strong>Шаблон дежурства</n-text>
+              <n-text strong>{{ $t('settings.telegram.dutyTemplate') }}</n-text>
               <n-text depth="3">
-                Отправляется в чаты в начале рабочего дня и по команде
-                <n-text code>/duty</n-text>. Используйте
-                <n-text code>{{ dutyMentionPlaceholder }}</n-text>, чтобы отметить дежурного.
+                <i18n-t keypath="settings.telegram.dutyTemplateHint" tag="span">
+                  <template #command>
+                    <n-text code>/duty</n-text>
+                  </template>
+                  <template #mention>
+                    <n-text code>{{ dutyMentionPlaceholder }}</n-text>
+                  </template>
+                </i18n-t>
               </n-text>
               <n-space align="center" justify="space-between">
-                <n-text>Шаблон включён</n-text>
+                <n-text>{{ $t('settings.telegram.templateEnabled') }}</n-text>
                 <n-switch v-model:value="dutyTemplateEnabled" />
               </n-space>
               <n-input
                 v-model:value="dutyTemplateBody"
                 type="textarea"
                 :rows="8"
-                placeholder="Go text/template"
+                :placeholder="$t('settings.telegram.templatePlaceholder')"
                 class="mono"
               />
               <n-space>
                 <n-button :loading="dutySaving" @click="onSaveDutyTemplate">
-                  Сохранить шаблон дежурства
+                  {{ $t('settings.telegram.saveDutyTemplate') }}
                 </n-button>
                 <n-button :loading="dutyPreviewLoading" @click="onPreviewDutyTemplate">
-                  Превью
+                  {{ $t('common.preview') }}
                 </n-button>
               </n-space>
               <n-alert v-if="dutyPreview" type="info" :bordered="false">
@@ -825,11 +863,9 @@ async function onClearBrandingAsset() {
               <n-divider />
             </template>
 
-            <n-text strong>Тема</n-text>
+            <n-text strong>{{ $t('settings.appearance.theme') }}</n-text>
             <n-text depth="3">
-              По умолчанию тема следует настройкам системы или браузера. Можно принудительно выбрать
-              светлую или тёмную. Выбор и палитра сохраняются в браузере и применяются только для
-              текущего пользователя на этом устройстве.
+              {{ $t('settings.appearance.description') }}
             </n-text>
 
             <div class="settings-theme-mode" role="radiogroup" aria-label="Тема">
@@ -879,7 +915,7 @@ async function onClearBrandingAsset() {
 
             <n-divider />
 
-            <n-text strong>Цветовая палитра</n-text>
+            <n-text strong>{{ $t('settings.appearance.palette') }}</n-text>
 
             <div class="palette-grid">
               <button
@@ -898,7 +934,7 @@ async function onClearBrandingAsset() {
                     :style="{ backgroundColor: preset.colors[colorKey as keyof SemanticColors] }"
                   />
                 </span>
-                <span class="palette-option__label">{{ preset.label }}</span>
+                <span class="palette-option__label">{{ $t(`settings.appearance.palettes.${preset.id}`) }}</span>
               </button>
 
               <button
@@ -915,14 +951,14 @@ async function onClearBrandingAsset() {
                     :style="{ backgroundColor: editableColors[colorKey as keyof SemanticColors] }"
                   />
                 </span>
-                <span class="palette-option__label">Своя палитра</span>
+                <span class="palette-option__label">{{ $t('settings.appearance.customPalette') }}</span>
               </button>
             </div>
 
             <n-divider />
 
             <div class="settings-section-heading">
-              <n-text strong>Основные цвета интерфейса</n-text>
+              <n-text strong>{{ $t('settings.appearance.semanticColors') }}</n-text>
               <n-button
                 v-if="paletteId !== DEFAULT_PALETTE_ID"
                 class="settings-icon-btn"
@@ -940,7 +976,7 @@ async function onClearBrandingAsset() {
 
             <div class="color-fields">
               <div v-for="field in SEMANTIC_COLOR_FIELDS" :key="field.key" class="color-field">
-                <n-text>{{ field.label }}</n-text>
+                <n-text>{{ $t(`settings.appearance.colors.${field.key}`) }}</n-text>
                 <n-color-picker
                   :value="editableColors[field.key]"
                   :show-alpha="false"
@@ -951,20 +987,46 @@ async function onClearBrandingAsset() {
             </div>
 
             <n-alert v-if="activeColors" type="info" :bordered="false">
-              Изменения применяются сразу ко всему интерфейсу: кнопкам, ссылкам, статусам и
-              акцентным элементам.
+              {{ $t('settings.appearance.livePreview') }}
             </n-alert>
+          </n-space>
+        </div>
+
+        <div v-show="activeSection === 'language'" class="settings-panel">
+          <n-space vertical :size="16">
+            <n-text depth="3">
+              {{ $t('settings.language.description') }}
+            </n-text>
+
+            <n-radio-group
+              :value="localePreference"
+              name="devband-locale"
+              @update:value="onLocalePreference"
+            >
+              <n-space vertical :size="12">
+                <n-radio value="system">
+                  {{ $t('settings.language.browser', { language: nativeNames[browserLocale] }) }}
+                </n-radio>
+                <n-radio v-for="code in appLocales" :key="code" :value="code">
+                  {{ nativeNames[code] }}
+                </n-radio>
+              </n-space>
+            </n-radio-group>
+
+            <n-text depth="3">
+              {{ $t('settings.language.browserHint', { language: nativeNames[browserLocale] }) }}
+            </n-text>
           </n-space>
         </div>
 
         <div v-show="activeSection === 'account'" class="settings-panel">
           <n-space vertical :size="12">
-            <n-text depth="3">Выйти из текущей сессии на этом устройстве.</n-text>
+            <n-text depth="3">{{ $t('settings.account.logoutDescription') }}</n-text>
             <n-button type="error" ghost @click="onLogout">
               <template #icon>
                 <n-icon><LogOutOutline /></n-icon>
               </template>
-              Выйти
+              {{ $t('settings.account.logout') }}
             </n-button>
           </n-space>
         </div>
@@ -972,7 +1034,7 @@ async function onClearBrandingAsset() {
     </div>
 
     <n-drawer v-model:show="navOpen" placement="left" :width="300">
-      <n-drawer-content title="Разделы" closable :native-scrollbar="false">
+      <n-drawer-content :title="$t('common.sections')" closable :native-scrollbar="false">
         <SettingsSectionNav
           :items="navItems"
           :active-id="activeSection"

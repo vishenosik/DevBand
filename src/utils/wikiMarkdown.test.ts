@@ -38,7 +38,7 @@ describe('wikiMarkdown', () => {
 
     it('rejects empty files', async () => {
       const file = new File(['   \n'], 'empty.md', { type: 'text/markdown' })
-      await expect(readMarkdownFile(file)).rejects.toThrow('Файл пуст')
+      await expect(readMarkdownFile(file)).rejects.toThrow('File is empty')
     })
   })
 

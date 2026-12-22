@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { fallbackError } from '../../i18n'
 import { AddOutline, ReorderTwoOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   buildUpdateServiceInput,
@@ -29,6 +31,7 @@ const emit = defineEmits<{
   saved: [serviceId: string]
 }>()
 
+const { t } = useI18n()
 const route = useRoute()
 const { groups } = inject<ReturnType<typeof useGroups>>('groups')!
 
@@ -149,7 +152,7 @@ const visibleEndpoints = computed(() => form.value.endpoints.filter((e) => !e.de
 const UNGROUPED_VALUE = ''
 
 const groupOptions = computed(() => [
-  { label: 'Без группы', value: UNGROUPED_VALUE },
+  { label: t('services.noGroup'), value: UNGROUPED_VALUE },
   ...groups.value.map((group) => ({
     label: group.name,
     value: group.id,
@@ -376,7 +379,7 @@ async function onSubmit() {
     if (serviceId) {
       const original = originalService.value
       if (!original) {
-        throw new Error('Не удалось загрузить исходные данные сервиса')
+        throw new Error(String(t('services.loadSourceError')))
       }
       const input = buildUpdateServiceInput(original, {
         name: f.name.trim(),
@@ -393,7 +396,7 @@ async function onSubmit() {
       })
       if (input) {
         const result = await updateService(input)
-        assertNoErrors(result.errors, 'Сервис')
+        assertNoErrors(result.errors, t('services.entity'))
       }
     } else {
       const result = await createService({
@@ -409,16 +412,16 @@ async function onSubmit() {
         hosts,
         endpoints,
       })
-      assertNoErrors(result.errors, 'Сервис')
+      assertNoErrors(result.errors, t('services.entity'))
       if (!result.service) {
-        throw new Error('Сервис не был создан')
+        throw new Error(String(t('services.notCreated')))
       }
       serviceId = result.service.id
     }
 
     emit('saved', serviceId)
   } catch (e) {
-    formError.value = e instanceof Error ? e.message : 'Ошибка сохранения'
+    formError.value = fallbackError(e, 'services.saveError')
   } finally {
     saving.value = false
   }
@@ -438,61 +441,60 @@ function onGroupCreated(group: ServiceGroup) {
 
 <template>
   <n-form label-placement="top" @submit.prevent="onSubmit">
-    <n-card title="Настройки мониторинга">
-      <n-form-item label="Название" required>
+    <n-card :title="$t('services.monitoring')">
+      <n-form-item :label="$t('common.name')" required>
         <n-input v-model:value="form.name" placeholder="my-service" />
       </n-form-item>
 
-      <n-form-item label="Описание">
+      <n-form-item :label="$t('common.description')">
         <n-input
           v-model:value="form.description"
           type="textarea"
           :rows="2"
-          placeholder="Краткое описание сервиса"
+          :placeholder="$t('services.serviceDescriptionPlaceholder')"
         />
       </n-form-item>
 
-      <n-form-item label="Группа">
+      <n-form-item :label="$t('services.detail.group')">
         <div class="group-field">
           <n-select
             :value="groupSelectValue(form.groupId)"
             :options="groupOptions"
-            placeholder="Без группы"
+            :placeholder="$t('services.noGroup')"
             class="group-field__select"
             @update:value="onGroupSelect"
           />
-          <n-button @click="showGroupModal = true">Новая группа</n-button>
+          <n-button @click="showGroupModal = true">{{ $t('services.newGroup') }}</n-button>
         </div>
       </n-form-item>
 
-      <n-form-item label="Мониторинг включён">
+      <n-form-item :label="$t('services.monitoringEnabled')">
         <n-switch v-model:value="form.enabled" />
       </n-form-item>
 
       <n-grid :cols="2" :x-gap="16">
         <n-gi>
-          <n-form-item label="Таймаут ping (мс)">
+          <n-form-item :label="$t('services.pingTimeout')">
             <n-input-number v-model:value="form.pingTimeoutMs" :min="1" style="width: 100%" />
           </n-form-item>
         </n-gi>
         <n-gi>
-          <n-form-item label="Интервал опроса (с)">
+          <n-form-item :label="$t('services.pollInterval')">
             <n-input-number v-model:value="form.pollIntervalSec" :min="1" style="width: 100%" />
           </n-form-item>
         </n-gi>
       </n-grid>
     </n-card>
 
-    <n-card title="Уведомления" style="margin-top: 16px">
+    <n-card :title="$t('services.notifications')" style="margin-top: 16px">
       <n-space vertical :size="12">
         <n-text depth="3">
-          Алерты уходят после порога подряд и не чаще одного раза на инцидент. Mute отключает
-          Telegram и Web Push, пока не снимете его вручную или не истечёт срок.
+          {{ $t('services.alertsHint') }}
         </n-text>
-        <n-form-item label="Отключить уведомления">
+        <n-form-item :label="$t('services.mute')">
           <n-switch v-model:value="form.alertsMuted" />
         </n-form-item>
-        <n-form-item label="Mute до">
+        <n-form-item :label="$t('services.muteUntil')">
           <n-date-picker
             v-model:value="form.alertsMutedUntil"
             type="datetime"
@@ -500,13 +502,13 @@ function onGroupCreated(group: ServiceGroup) {
             style="width: 100%"
           />
         </n-form-item>
-        <n-form-item label="Порог ошибок подряд" required>
+        <n-form-item :label="$t('services.failureThreshold')" required>
           <n-input-number v-model:value="form.alertAfterFailures" :min="1" style="width: 100%" />
         </n-form-item>
       </n-space>
     </n-card>
 
-    <n-card title="Хосты" style="margin-top: 16px">
+    <n-card :title="$t('services.hosts')" style="margin-top: 16px">
       <n-space vertical :size="12">
         <n-card
           v-for="(host, index) in visibleHosts"
@@ -526,7 +528,7 @@ function onGroupCreated(group: ServiceGroup) {
               <span
                 class="host-drag-handle"
                 draggable="true"
-                title="Перетащите для изменения порядка"
+                :title="$t('services.dragReorder')"
                 @dragstart="onHostDragStart(index, $event)"
                 @dragend="onHostDragEnd"
               >
@@ -561,11 +563,11 @@ function onGroupCreated(group: ServiceGroup) {
         <template #icon>
           <n-icon><AddOutline /></n-icon>
         </template>
-        Добавить хост
+        {{ $t('services.addHost') }}
       </n-button>
     </n-card>
 
-    <n-card title="Эндпоинты" style="margin-top: 16px">
+    <n-card :title="$t('services.endpoints')" style="margin-top: 16px">
       <n-space vertical :size="12">
         <n-card
           v-for="(endpoint, index) in visibleEndpoints"
@@ -597,12 +599,12 @@ function onGroupCreated(group: ServiceGroup) {
                     :show-arrow="false"
                     :options="httpStatusOptions"
                     :on-create="createStatusCodeOption"
-                    placeholder="Коды 200"
+                    :placeholder="$t('services.expectedCodes')"
                     class="endpoint-card-status"
                     @update:value="(value: string | number | Array<string | number> | null) => onExpectedCodesUpdate(endpoint, value)"
                   />
                 </template>
-                Ожидаемые HTTP-коды. Если не заданы — 200
+                {{ $t('services.expectedCodesHint') }}
               </n-tooltip>
             </div>
 
@@ -628,7 +630,7 @@ function onGroupCreated(group: ServiceGroup) {
         <template #icon>
           <n-icon><AddOutline /></n-icon>
         </template>
-        Добавить эндпоинт
+        {{ $t('services.addEndpoint') }}
       </n-button>
     </n-card>
 
