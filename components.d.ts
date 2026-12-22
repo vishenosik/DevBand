@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AccessDenied: typeof import('./src/components/base/AccessDenied.vue')['default']
     AppBottomNav: typeof import('./src/components/base/AppBottomNav.vue')['default']
     AppMenuButton: typeof import('./src/components/base/AppMenuButton.vue')['default']
     AppNavDrawer: typeof import('./src/components/base/AppNavDrawer.vue')['default']
@@ -27,11 +28,8 @@ declare module 'vue' {
     DutyTodayCard: typeof import('./src/components/duty/DutyTodayCard.vue')['default']
     GroupFormModal: typeof import('./src/components/services/GroupFormModal.vue')['default']
     NAlert: typeof import('naive-ui')['NAlert']
-    NBadge: typeof import('naive-ui')['NBadge']
     NButton: typeof import('naive-ui')['NButton']
     NCard: typeof import('naive-ui')['NCard']
-    NCollapse: typeof import('naive-ui')['NCollapse']
-    NCollapseItem: typeof import('naive-ui')['NCollapseItem']
     NColorPicker: typeof import('naive-ui')['NColorPicker']
     NConfigProvider: typeof import('naive-ui')['NConfigProvider']
     NDatePicker: typeof import('naive-ui')['NDatePicker']
@@ -56,8 +54,10 @@ declare module 'vue' {
     NLayoutSider: typeof import('naive-ui')['NLayoutSider']
     NLi: typeof import('naive-ui')['NLi']
     NMenu: typeof import('naive-ui')['NMenu']
+    NMessageProvider: typeof import('naive-ui')['NMessageProvider']
     NModal: typeof import('naive-ui')['NModal']
     NPopconfirm: typeof import('naive-ui')['NPopconfirm']
+    NRadio: typeof import('naive-ui')['NRadio']
     NRadioButton: typeof import('naive-ui')['NRadioButton']
     NRadioGroup: typeof import('naive-ui')['NRadioGroup']
     NScrollbar: typeof import('naive-ui')['NScrollbar']
@@ -69,7 +69,6 @@ declare module 'vue' {
     NTag: typeof import('naive-ui')['NTag']
     NText: typeof import('naive-ui')['NText']
     NTooltip: typeof import('naive-ui')['NTooltip']
-    NTreeSelect: typeof import('naive-ui')['NTreeSelect']
     NUl: typeof import('naive-ui')['NUl']
     PageLayout: typeof import('./src/components/base/PageLayout.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

@@ -1,4 +1,7 @@
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { wsURL } from '../api/http'
+import { fallbackError } from '../i18n'
+import { usePermissionsState } from './usePermissions'
 import {
   createWikiDocument as createWikiDocumentRequest,
   createWikiSection as createWikiSectionRequest,
@@ -42,6 +45,7 @@ export function useWiki() {
 
   let socket: WebSocket | null = null
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  let allowedToConnect = false
 
   function upsertDocumentSummary(document: WikiDocument | WikiDocumentSummary) {
     const summary: WikiDocumentSummary = {
@@ -100,57 +104,76 @@ export function useWiki() {
     }
   }
 
-  function connect() {
-    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    socket = new WebSocket(`${protocol}//${location.host}/ws`)
-
-    socket.onopen = () => {
-      connected.value = true
-      if (!loading.value) {
-        void refresh()
-      }
-    }
-
-    socket.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data as string) as WikiSocketEvent
-        if (
-          msg.type === 'wiki_tree' ||
-          msg.type === 'wiki_document' ||
-          msg.type === 'wiki_document_deleted'
-        ) {
-          handleSocketEvent(msg)
-        }
-      } catch (err) {
-        console.error('Invalid wiki WebSocket message', err)
-      }
-    }
-
-    socket.onclose = () => {
-      connected.value = false
-      scheduleReconnect()
-    }
-
-    socket.onerror = (ev) => {
-      console.error('Wiki WebSocket connection error', ev)
-    }
-  }
-
-  function scheduleReconnect() {
-    if (reconnectTimer) return
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null
-      connect()
-    }, RECONNECT_DELAY_MS)
-  }
-
-  function disconnect() {
+  function closeSocket() {
     if (reconnectTimer) {
       clearTimeout(reconnectTimer)
       reconnectTimer = null
     }
-    socket?.close()
-    socket = null
+    if (socket) {
+      socket.onclose = null
+      socket.close()
+      socket = null
+    }
+    connected.value = false
+  }
+
+  function connect() {
+    allowedToConnect = true
+    closeSocket()
+    void (async () => {
+      if (!allowedToConnect) return
+      const conn = new WebSocket(await wsURL())
+      if (!allowedToConnect) {
+        conn.close()
+        return
+      }
+      socket = conn
+
+      conn.onopen = () => {
+        connected.value = true
+        if (!loading.value) {
+          void refresh()
+        }
+      }
+
+      conn.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data as string) as WikiSocketEvent
+          if (
+            msg.type === 'wiki_tree' ||
+            msg.type === 'wiki_document' ||
+            msg.type === 'wiki_document_deleted'
+          ) {
+            handleSocketEvent(msg)
+          }
+        } catch (err) {
+          console.error('Invalid wiki WebSocket message', err)
+        }
+      }
+
+      conn.onclose = () => {
+        connected.value = false
+        if (socket === conn) socket = null
+        scheduleReconnect()
+      }
+
+      conn.onerror = (ev) => {
+        console.error('Wiki WebSocket connection error', ev)
+      }
+    })()
+  }
+
+  function scheduleReconnect() {
+    if (!allowedToConnect || reconnectTimer) return
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      if (allowedToConnect) connect()
+    }, RECONNECT_DELAY_MS)
+  }
+
+  function disconnect() {
+    allowedToConnect = false
+    closeSocket()
   }
 
   async function refresh() {
@@ -159,7 +182,7 @@ export function useWiki() {
       applyTree(await fetchWikiTree())
       error.value = null
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Не удалось загрузить вики'
+      error.value = fallbackError(err, 'errors.wikiLoad')
       console.error('Failed to load wiki', err)
     } finally {
       loading.value = false
@@ -174,7 +197,7 @@ export function useWiki() {
       return currentDocument.value
     } catch (err) {
       currentDocument.value = null
-      error.value = err instanceof Error ? err.message : 'Не удалось загрузить документ'
+      error.value = fallbackError(err, 'errors.wikiDocumentLoad')
       throw err
     } finally {
       documentLoading.value = false
@@ -237,10 +260,20 @@ export function useWiki() {
     return collectAncestorIds(tree.value, sectionId)
   }
 
-  onMounted(() => {
-    void refresh()
-    connect()
-  })
+  const { loaded, canViewWiki } = usePermissionsState()
+
+  watch(
+    () => loaded.value && canViewWiki.value,
+    (allowed) => {
+      if (!allowed) {
+        disconnect()
+        return
+      }
+      void refresh()
+      connect()
+    },
+    { immediate: true },
+  )
 
   onUnmounted(() => {
     disconnect()

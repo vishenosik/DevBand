@@ -32,10 +32,22 @@ const transitionName = computed(() => {
       return 'app-toolbar-expand'
   }
 })
+
+/** Explicit ms so Vue does not wait forever when grid-template-columns skips transitionend. */
+const duration = computed(() => {
+  switch (props.mode) {
+    case 'float':
+      return 220
+    case 'inset':
+      return 180
+    default:
+      return 260
+  }
+})
 </script>
 
 <template>
-  <Transition :name="transitionName" :appear="appear">
+  <Transition :name="transitionName" :appear="appear" :duration="duration">
     <div
       v-if="visible"
       class="app-toolbar-reveal"
@@ -57,7 +69,6 @@ const transitionName = computed(() => {
   display: grid;
   grid-template-columns: 1fr;
   flex-shrink: 0;
-  contain: layout style;
 }
 
 .app-toolbar-reveal--float {
@@ -82,6 +93,21 @@ const transitionName = computed(() => {
   gap: 8px;
   min-width: 0;
   overflow: hidden;
+}
+
+.app-toolbar-expand-enter-active,
+.app-toolbar-expand-leave-active,
+.app-toolbar-inset-enter-active,
+.app-toolbar-inset-leave-active,
+.app-toolbar-float-enter-active,
+.app-toolbar-float-leave-active,
+.app-toolbar-expand-enter-active *,
+.app-toolbar-expand-leave-active *,
+.app-toolbar-inset-enter-active *,
+.app-toolbar-inset-leave-active *,
+.app-toolbar-float-enter-active *,
+.app-toolbar-float-leave-active * {
+  pointer-events: none !important;
 }
 
 .app-toolbar-expand-enter-active,

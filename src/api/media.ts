@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+import { apiHeaders } from './http'
 import { MEDIA_MAX_BYTES, type MediaKind, type MediaUpload } from '../types/media'
 
 export type { MediaKind, MediaUpload }
@@ -9,15 +11,19 @@ async function readError(res: Response): Promise<string> {
 
 export async function uploadMedia(file: File, kind: MediaKind): Promise<MediaUpload> {
   if (file.size > MEDIA_MAX_BYTES) {
-    throw new Error('Файл больше 8 МБ')
+    throw new Error(String(t('errors.mediaTooLarge')))
   }
   if (kind === 'images' && !file.type.startsWith('image/')) {
-    throw new Error('Можно загрузить только изображение')
+    throw new Error(String(t('errors.mediaImageOnly')))
   }
 
   const body = new FormData()
   body.append('file', file, file.name)
-  const res = await fetch(`/api/media/${kind}`, { method: 'POST', body })
+  const res = await fetch(`/api/media/${kind}`, {
+    method: 'POST',
+    headers: await apiHeaders(),
+    body,
+  })
   if (!res.ok) {
     throw new Error(await readError(res))
   }

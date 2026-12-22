@@ -1,90 +1,81 @@
 import Keycloak from 'keycloak-js'
-import { fetchKeycloakConfig } from '@/api/auth'
+import type { AuthProvider, PublicAuthConfig, TokenRefreshListener } from './types'
+import { AUTH_PROVIDER_KEYCLOAK } from './types'
 
-let url = ''
-let realm = 'devband'
-let clientId = 'devband'
+/** Keycloak Authorization Code + PKCE adapter. */
+export class KeycloakAuthProvider implements AuthProvider {
+  readonly id = AUTH_PROVIDER_KEYCLOAK
 
-let keycloak: Keycloak | null = null
-let initPromise: Promise<void> | null = null
+  private client: Keycloak | null = null
+  private readonly listeners = new Set<TokenRefreshListener>()
 
-type TokenRefreshListener = () => void
-const tokenRefreshListeners = new Set<TokenRefreshListener>()
+  constructor(private readonly config: PublicAuthConfig) {}
 
-export function onAccessTokenRefresh(listener: TokenRefreshListener): () => void {
-  tokenRefreshListeners.add(listener)
-  return () => {
-    tokenRefreshListeners.delete(listener)
+  isEnabled(): boolean {
+    return this.config.url.length > 0
   }
-}
 
-function notifyAccessTokenRefreshed() {
-  for (const listener of tokenRefreshListeners) listener()
-}
-
-/** When KEYCLOAK_URL on the gateway is empty, the SPA skips login. */
-export function isAuthEnabled(): boolean {
-  return url.length > 0
-}
-
-export function isAuthenticated(): boolean {
-  return keycloak?.authenticated === true
-}
-
-export function needsLogin(): boolean {
-  return isAuthEnabled() && !isAuthenticated()
-}
-
-export async function initAuth(): Promise<void> {
-  if (!initPromise) {
-    initPromise = startAuth()
+  isAuthenticated(): boolean {
+    return this.client?.authenticated === true
   }
-  await initPromise
-}
 
-async function startAuth(): Promise<void> {
-  const cfg = await fetchKeycloakConfig()
-  url = cfg.url
-  realm = cfg.realm
-  clientId = cfg.clientId
-  if (!isAuthEnabled()) return
+  async init(): Promise<void> {
+    if (!this.isEnabled()) return
 
-  keycloak = new Keycloak({ url, realm, clientId })
-  keycloak.onAuthRefreshSuccess = () => {
-    notifyAccessTokenRefreshed()
-  }
-  try {
-    await keycloak.init({
-      onLoad: 'check-sso',
-      pkceMethod: 'S256',
-      checkLoginIframe: false,
-      silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
-      silentCheckSsoFallback: false,
+    const client = new Keycloak({
+      url: this.config.url,
+      realm: this.config.realm,
+      clientId: this.config.clientId,
     })
-  } catch (err) {
-    console.error('Keycloak check-sso failed', err)
+    client.onAuthRefreshSuccess = () => {
+      this.notifyAccessTokenRefreshed()
+    }
+    this.client = client
+
+    try {
+      await client.init({
+        onLoad: 'check-sso',
+        pkceMethod: 'S256',
+        checkLoginIframe: false,
+        silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
+        silentCheckSsoFallback: false,
+      })
+    } catch (err) {
+      console.error('Keycloak check-sso failed', err)
+    }
   }
-}
 
-export function getSubject(): string | undefined {
-  return keycloak?.subject ?? undefined
-}
-
-export async function getAccessToken(): Promise<string | undefined> {
-  if (!keycloak?.authenticated) return undefined
-  try {
-    await keycloak.updateToken(30)
-  } catch {
-    await keycloak.login()
-    return undefined
+  getSubject(): string | undefined {
+    return this.client?.subject ?? undefined
   }
-  return keycloak.token
-}
 
-export function login(redirectUri = window.location.href): void {
-  void keycloak?.login({ redirectUri })
-}
+  async getAccessToken(): Promise<string | undefined> {
+    if (!this.client?.authenticated) return undefined
+    try {
+      await this.client.updateToken(30)
+    } catch {
+      this.login()
+      return undefined
+    }
+    return this.client.token
+  }
 
-export function logout(): void {
-  void keycloak?.logout({ redirectUri: window.location.origin })
+  login(redirectUri = window.location.href): void {
+    void this.client?.login({ redirectUri })
+  }
+
+  logout(): void {
+    void this.client?.logout({ redirectUri: window.location.origin })
+  }
+
+  onAccessTokenRefresh(listener: TokenRefreshListener): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  private notifyAccessTokenRefreshed() {
+    for (const listener of this.listeners) listener()
+  }
 }

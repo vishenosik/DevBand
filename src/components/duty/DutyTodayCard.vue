@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { intlLocale } from '../../i18n/dates'
 import { dutyRoleLabel, shortDutyName, telegramHandle } from '../../types/duty'
 import type { useDuty } from '../../composables/useDuty'
 
+const { locale } = useI18n()
 const { today, loading, error } = inject<ReturnType<typeof useDuty>>('duty')!
 
 const assignments = computed(() => today.value?.assignments ?? [])
 const dateLabel = computed(() => {
+  void locale.value
   const raw = today.value?.date
   if (!raw) return ''
   const parsed = new Date(`${raw}T00:00:00`)
   if (Number.isNaN(parsed.getTime())) return raw
-  return parsed.toLocaleDateString('ru-RU', {
+  return parsed.toLocaleDateString(intlLocale(), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -20,7 +24,7 @@ const dateLabel = computed(() => {
 </script>
 
 <template>
-  <n-card title="Дежурство сегодня">
+  <n-card :title="$t('duty.todayCard')">
     <n-spin :show="loading && !today">
       <n-space vertical :size="12">
         <n-alert v-if="error" type="error" :bordered="false">{{ error }}</n-alert>
@@ -30,7 +34,7 @@ const dateLabel = computed(() => {
 
         <n-empty
           v-if="!assignments.length && !loading"
-          description="На сегодня дежурные не назначены"
+          :description="$t('duty.todayEmpty')"
         />
 
         <n-space v-else vertical :size="8">
@@ -47,7 +51,7 @@ const dateLabel = computed(() => {
           </div>
         </n-space>
 
-        <router-link to="/duty" class="duty-today__link">Открыть график дежурств</router-link>
+        <router-link to="/duty" class="duty-today__link">{{ $t('duty.openSchedule') }}</router-link>
       </n-space>
     </n-spin>
   </n-card>

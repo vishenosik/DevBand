@@ -47,7 +47,7 @@ const toolbarStyle = computed(() => ({
         </div>
         <div v-if="$slots.actions" class="page-header__actions">
           <AppToolbarRail align="end">
-            <AppToolbarGroup role="toolbar" aria-label="Действия страницы">
+            <AppToolbarGroup role="toolbar" :aria-label="$t('common.pageActions')">
               <slot name="actions" />
             </AppToolbarGroup>
           </AppToolbarRail>

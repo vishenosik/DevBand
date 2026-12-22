@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { fallbackError } from '../i18n'
 import { AddOutline, CopyOutline, TrashOutline } from '@vicons/ionicons5'
 import type { useDashboard } from '../composables/useDashboard'
 import type { NotesForm, NotesGenerateResponse, RepoBranchEntry } from '../types/notes'
 
+const { t } = useI18n()
 const dashboard = inject<ReturnType<typeof useDashboard>>('dashboard')!
 
 const form = ref<NotesForm>({
@@ -118,13 +121,13 @@ async function generateMarkdown() {
       body: JSON.stringify(payload),
     })
     if (!res.ok) {
-      throw new Error((await res.text()) || 'Ошибка генерации')
+      throw new Error((await res.text()) || String(t('notes.generateError')))
     }
     const data = (await res.json()) as NotesGenerateResponse
     markdown.value = data.markdown
   } catch (e) {
     markdown.value = ''
-    generateError.value = e instanceof Error ? e.message : 'Ошибка генерации'
+    generateError.value = fallbackError(e, 'notes.generateError')
   } finally {
     generating.value = false
   }
@@ -151,40 +154,40 @@ async function copyMarkdown() {
       copied.value = false
     }, 2000)
   } catch {
-    generateError.value = 'Не удалось скопировать в буфер обмена'
+    generateError.value = t('notes.copyError')
   }
 }
 </script>
 
 <template>
   <div>
-    <n-h1 style="margin-bottom: 8px">Нотсы</n-h1>
+    <n-h1 style="margin-bottom: 8px">{{ $t('notes.title') }}</n-h1>
     <n-text depth="3" style="display: block; margin-bottom: 24px">
-      Заполните поля по задаче — после этого сформируется текст в формате Markdown для копирования.
+      {{ $t('notes.hint') }}
     </n-text>
 
     <n-form label-placement="top" style="max-width: 720px">
-      <n-card title="Репозитории и ветки" style="margin-bottom: 16px">
+      <n-card :title="$t('notes.reposAndBranches')" style="margin-bottom: 16px">
         <n-space v-for="(row, index) in form.repositories" :key="index" vertical :size="12" style="margin-bottom: 16px">
           <n-grid :cols="24" :x-gap="12" item-responsive>
             <n-gi :span="24" :m="11">
-              <n-form-item label="Репозиторий">
+              <n-form-item :label="$t('notes.repository')">
                 <n-select
                   :value="row.repository || null"
                   :options="repoSelectOptions"
-                  placeholder="— выберите —"
+                  :placeholder="$t('common.selectPlaceholder')"
                   clearable
                   @update:value="(v: string | null) => onRepoChange(index, v ?? '')"
                 />
               </n-form-item>
             </n-gi>
             <n-gi :span="24" :m="11">
-              <n-form-item label="Ветка">
+              <n-form-item :label="$t('notes.branch')">
                 <n-select
                   v-model:value="row.branch"
                   :options="branchSelectOptions(row.repository)"
                   :disabled="!row.repository || branchLoading[row.repository]"
-                  :placeholder="branchLoading[row.repository] ? 'Загрузка…' : '— выберите —'"
+                  :placeholder="branchLoading[row.repository] ? $t('common.loading') : $t('common.selectPlaceholder')"
                   clearable
                 />
               </n-form-item>
@@ -208,58 +211,58 @@ async function copyMarkdown() {
           <template #icon>
             <n-icon><AddOutline /></n-icon>
           </template>
-          Добавить репозиторий
+          {{ $t('notes.addRepository') }}
         </n-button>
       </n-card>
 
-      <n-form-item label="Слито в develop">
+      <n-form-item :label="$t('notes.mergedDevelop')">
         <n-switch v-model:value="form.merged_develop" />
       </n-form-item>
 
-      <n-form-item label="Номер задачи">
+      <n-form-item :label="$t('notes.taskNumber')">
         <n-input v-model:value="form.task_number" placeholder="TICKET-1234" />
       </n-form-item>
 
-      <n-form-item label="Миграции">
-        <n-input v-model:value="form.migrations" placeholder="нет / описание" />
+      <n-form-item :label="$t('notes.migrations')">
+        <n-input v-model:value="form.migrations" :placeholder="$t('common.noneDescription')" />
       </n-form-item>
 
-      <n-form-item label="i18n">
-        <n-input v-model:value="form.i18n" placeholder="нет / описание" />
+      <n-form-item :label="$t('notes.i18n')">
+        <n-input v-model:value="form.i18n" :placeholder="$t('common.noneDescription')" />
       </n-form-item>
 
-      <n-form-item label="Для QA">
+      <n-form-item :label="$t('notes.forQa')">
         <n-input v-model:value="form.for_qa" type="textarea" :rows="5" />
       </n-form-item>
 
-      <n-form-item label="Для Dev">
+      <n-form-item :label="$t('notes.forDev')">
         <n-input v-model:value="form.for_dev" type="textarea" :rows="5" />
       </n-form-item>
 
-      <n-form-item label="Для Sup">
+      <n-form-item :label="$t('notes.forSup')">
         <n-input v-model:value="form.for_sup" type="textarea" :rows="5" />
       </n-form-item>
     </n-form>
 
-    <n-card v-if="formComplete" title="Результат" style="margin-top: 32px">
+    <n-card v-if="formComplete" :title="$t('notes.result')" style="margin-top: 32px">
       <template #header-extra>
         <n-button type="primary" :disabled="!markdown || generating" @click="copyMarkdown">
           <template #icon>
             <n-icon><CopyOutline /></n-icon>
           </template>
-          {{ copied ? 'Скопировано' : 'Копировать' }}
+          {{ copied ? $t('common.copied') : $t('common.copy') }}
         </n-button>
       </template>
 
       <n-spin v-if="generating" style="width: 100%; padding: 24px 0">
-        <template #description>Генерация…</template>
+        <template #description>{{ $t('notes.generating') }}</template>
       </n-spin>
       <n-alert v-else-if="generateError" type="error">{{ generateError }}</n-alert>
       <n-code v-else :code="markdown" language="markdown" word-wrap style="max-height: 480px; overflow: auto" />
     </n-card>
 
     <n-text v-else depth="3" style="display: block; margin-top: 32px">
-      Укажите репозиторий и поле «Для QA», чтобы увидеть сгенерированный Markdown.
+      {{ $t('notes.needQa') }}
     </n-text>
   </div>
 </template>

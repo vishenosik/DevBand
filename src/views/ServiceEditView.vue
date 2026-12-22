@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { fallbackError } from '../i18n'
 import { AddOutline, CheckmarkOutline, CloseOutline } from '@vicons/ionicons5'
 import { AppToolbarButton } from '@app-toolbar'
 import PageLayout from '../components/base/PageLayout.vue'
 import ServiceForm from '../components/services/ServiceForm.vue'
+import { usePermissionsState } from '../composables/usePermissions'
 import type { useServices } from '../composables/useServices'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { details, loading, loadingDetail, loadService, refresh } =
@@ -14,6 +18,7 @@ const { details, loading, loadingDetail, loadService, refresh } =
 
 const formRef = ref<InstanceType<typeof ServiceForm> | null>(null)
 const loadError = ref<string | null>(null)
+const { loaded, canEditServices } = usePermissionsState()
 
 const isCreate = computed(() => route.name === 'service-create')
 
@@ -25,18 +30,20 @@ const service = computed(() => {
 })
 
 const pageTitle = computed(() =>
-  isCreate.value ? 'Новый сервис' : `Редактирование: ${service.value?.name ?? 'Сервис'}`,
+  isCreate.value
+    ? t('services.edit.createTitle')
+    : t('services.edit.editTitle', { name: service.value?.name ?? t('services.detail.title') }),
 )
 
 watch(
-  () => (isCreate.value ? null : serviceId.value ?? null),
-  async (id) => {
+  () => [isCreate.value ? null : serviceId.value ?? null, canEditServices.value] as const,
+  async ([id, allowed]) => {
     loadError.value = null
-    if (!id) return
+    if (!id || !allowed) return
     try {
       await loadService(id)
     } catch (e) {
-      loadError.value = e instanceof Error ? e.message : 'Ошибка загрузки сервиса'
+      loadError.value = fallbackError(e, 'services.detail.loadError')
     }
   },
   { immediate: true },
@@ -75,7 +82,8 @@ function onSubmit() {
 </script>
 
 <template>
-  <PageLayout>
+  <AccessDenied v-if="loaded && !canEditServices" />
+  <PageLayout v-else>
     <template #header>
       <n-h1 style="margin: 0">{{ pageTitle }}</n-h1>
     </template>
@@ -83,8 +91,8 @@ function onSubmit() {
     <template v-if="showForm" #actions>
       <AppToolbarButton
         :disabled="formSaving"
-        aria-label="Отмена"
-        title="Отмена"
+        :aria-label="$t('common.cancel')"
+        :title="$t('common.cancel')"
         @click="onCancel"
       >
         <template #icon>
@@ -94,8 +102,8 @@ function onSubmit() {
       <AppToolbarButton
         :loading="formSaving"
         :disabled="!formValid"
-        :aria-label="isCreate ? 'Создать' : 'Сохранить'"
-        :title="isCreate ? 'Создать' : 'Сохранить'"
+        :aria-label="isCreate ? $t('common.create') : $t('common.save')"
+        :title="isCreate ? $t('common.create') : $t('common.save')"
         @click="onSubmit"
       >
         <template #icon>
@@ -112,7 +120,7 @@ function onSubmit() {
     </n-alert>
 
     <n-spin v-if="waitingForService" style="width: 100%; padding: 48px 0">
-      <template #description>Загрузка сервиса…</template>
+      <template #description>{{ $t('services.detail.loading') }}</template>
     </n-spin>
 
     <ServiceForm
@@ -122,9 +130,9 @@ function onSubmit() {
       @saved="onSaved"
     />
 
-    <n-empty v-else description="Сервис не найден.">
+    <n-empty v-else :description="$t('services.detail.notFound')">
       <template #extra>
-        <n-button @click="router.push('/services')">К списку сервисов</n-button>
+        <n-button @click="router.push('/services')">{{ $t('services.detail.backToList') }}</n-button>
       </template>
     </n-empty>
   </PageLayout>
