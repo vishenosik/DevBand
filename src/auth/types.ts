@@ -1,7 +1,11 @@
 export const AUTH_PROVIDER_KEYCLOAK = 'keycloak'
 export const AUTH_PROVIDER_ZITADEL = 'zitadel'
+export const AUTH_PROVIDER_DISABLED = 'disabled'
 
-export type AuthProviderId = typeof AUTH_PROVIDER_KEYCLOAK | typeof AUTH_PROVIDER_ZITADEL
+export type AuthProviderId =
+  | typeof AUTH_PROVIDER_KEYCLOAK
+  | typeof AUTH_PROVIDER_ZITADEL
+  | typeof AUTH_PROVIDER_DISABLED
 
 export type PublicAuthConfig = {
   provider: string
