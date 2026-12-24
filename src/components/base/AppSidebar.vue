@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, h, ref } from 'vue'
+import { computed, h, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
@@ -9,8 +10,10 @@ import {
   LogInOutline,
   SettingsOutline,
 } from '@vicons/ionicons5'
-import { login, needsLogin } from '../../auth/keycloak'
+import { login, needsLogin } from '../../auth'
 import type { MenuOption } from 'naive-ui'
+import { useBrandingState } from '../../composables/useBranding'
+import { usePermissionsState } from '../../composables/usePermissions'
 import DevBandLogo from './DevBandLogo.vue'
 
 const COLLAPSED_WIDTH = 60
@@ -24,10 +27,16 @@ const menuIconPad = MENU_ROOT_INDENT + (LOGO_SIZE - MENU_ICON_SIZE) / 2
 const menuIconPadPx = `${menuIconPad}px`
 const menuRootIndentPx = `${MENU_ROOT_INDENT}px`
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
+/** Ignore n-menu update events fired during initial render (avoids redirect off deep wiki routes). */
+const menuReady = ref(false)
 const showLogin = needsLogin()
+const { serviceName, activeLogoUrl } = useBrandingState()
+const { loaded: permissionsLoaded, canViewWiki, canViewServices, canViewDuty } =
+  usePermissionsState()
 
 const activeKey = computed(() => {
   if (route.path.startsWith('/settings')) return 'settings'
@@ -37,44 +46,43 @@ const activeKey = computed(() => {
   return null
 })
 
-const menuOptions = computed<MenuOption[]>(() => [
-  {
-    label: 'Вики',
-    key: 'wiki',
-    icon: () => h(NIcon, null, { default: () => h(BookOutline) }),
-    onClick: () => {
-      void router.replace('/wiki')
-    },
-  },
-  {
-    label: 'Сервисы',
-    key: 'services',
-    icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
-    onClick: () => {
-      void router.replace('/services')
-    },
-  },
-  {
-    label: 'Дежурства',
-    key: 'duty',
-    icon: () => h(NIcon, null, { default: () => h(CalendarOutline) }),
-    onClick: () => {
-      void router.replace('/duty')
-    },
-  },
-])
+const menuOptions = computed<MenuOption[]>(() => {
+  const items: MenuOption[] = []
+  if (canViewWiki.value) {
+    items.push({
+      label: t('nav.wiki'),
+      key: 'wiki',
+      icon: () => h(NIcon, null, { default: () => h(BookOutline) }),
+    })
+  }
+  if (canViewServices.value) {
+    items.push({
+      label: t('nav.services'),
+      key: 'services',
+      icon: () => h(NIcon, null, { default: () => h(CubeOutline) }),
+    })
+  }
+  if (canViewDuty.value) {
+    items.push({
+      label: t('nav.duty'),
+      key: 'duty',
+      icon: () => h(NIcon, null, { default: () => h(CalendarOutline) }),
+    })
+  }
+  return items
+})
 
 const footerMenuOptions = computed<MenuOption[]>(() => {
   const items: MenuOption[] = [
     {
-      label: 'Настройки',
+      label: t('nav.settings'),
       key: 'settings',
       icon: () => h(NIcon, null, { default: () => h(SettingsOutline) }),
     },
   ]
   if (showLogin) {
     items.push({
-      label: 'Войти',
+      label: t('nav.login'),
       key: 'login',
       icon: () => h(NIcon, null, { default: () => h(LogInOutline) }),
     })
@@ -82,27 +90,54 @@ const footerMenuOptions = computed<MenuOption[]>(() => {
   return items
 })
 
+function goToSectionRoot(path: string) {
+  if (route.path === path) return
+  if (route.path.startsWith(`${path}/`)) {
+    void router.replace(path)
+    return
+  }
+  if (!route.path.startsWith(path)) {
+    void router.replace(path)
+  }
+}
+
 function handleMenuUpdate(key: string) {
+  if (!menuReady.value) return
   if (key === 'services') {
-    void router.replace('/services')
+    goToSectionRoot('/services')
     return
   }
   if (key === 'wiki') {
-    void router.replace('/wiki')
+    goToSectionRoot('/wiki')
     return
   }
   if (key === 'duty') {
-    void router.replace('/duty')
+    goToSectionRoot('/duty')
     return
   }
   if (key === 'settings') {
-    void router.replace('/settings')
+    goToSectionRoot('/settings')
     return
   }
   if (key === 'login') {
     login()
   }
 }
+
+watch(
+  () => permissionsLoaded.value,
+  async (ready) => {
+    if (!ready) {
+      menuReady.value = false
+      return
+    }
+    await nextTick()
+    requestAnimationFrame(() => {
+      menuReady.value = true
+    })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -121,8 +156,13 @@ function handleMenuUpdate(key: string) {
     <div class="sidebar-inner">
       <div class="sidebar-header">
         <router-link to="/" class="sidebar-logo" :class="{ 'sidebar-logo--collapsed': collapsed }">
-          <DevBandLogo :size="LOGO_SIZE" class="sidebar-logo-icon" />
-          <span class="sidebar-logo-text" :aria-hidden="collapsed">DevBand</span>
+          <DevBandLogo
+            :size="LOGO_SIZE"
+            :src="activeLogoUrl"
+            :name="serviceName"
+            class="sidebar-logo-icon"
+          />
+          <span class="sidebar-logo-text" :aria-hidden="collapsed">{{ serviceName }}</span>
         </router-link>
       </div>
 

@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { MenuOutline } from '@vicons/ionicons5'
+import { useI18n } from 'vue-i18n'
 
 defineProps<{
   label?: string
 }>()
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   open: []
@@ -15,7 +18,7 @@ const emit = defineEmits<{
     quaternary
     circle
     class="app-menu-button"
-    :aria-label="label ?? 'Открыть меню'"
+    :aria-label="label ?? t('nav.openMenu')"
     @click="emit('open')"
   >
     <template #icon>

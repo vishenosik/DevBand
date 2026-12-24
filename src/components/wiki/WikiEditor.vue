@@ -1,20 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { fallbackError } from '../../i18n'
 import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import StarterKit from '@tiptap/starter-kit'
-import Highlight from '@tiptap/extension-highlight'
-import Image from '@tiptap/extension-image'
-import Placeholder from '@tiptap/extension-placeholder'
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
-import TaskItem from '@tiptap/extension-task-item'
-import TaskList from '@tiptap/extension-task-list'
-import TextAlign from '@tiptap/extension-text-align'
-import { Markdown } from '@tiptap/markdown'
-import { useThemeVars } from 'naive-ui'
+import { useMessage, useThemeVars } from 'naive-ui'
 import { useMobileLayout } from '../../composables/useMobileLayout'
 import { useVirtualKeyboard } from '../../composables/useVirtualKeyboard'
 import { WIKI_EDITOR_TOOLBAR_HOST_ID, type WikiDocument } from '../../types/wiki'
+import {
+  WIKI_CODE_COPIED_MESSAGE,
+  copyWikiCodeFromEvent,
+  wikiCodeElementFromTarget,
+} from '../../utils/wikiCodeCopy'
 import {
   appendMarkdownAtEnd,
   downloadWikiMarkdown,
@@ -24,7 +22,7 @@ import {
   wikiMarkdownFileName,
 } from '../../utils/wikiMarkdown'
 import { insertWikiMedia, openWikiLink } from '../../utils/wikiMedia'
-import { MediaDropZone } from './mediaDropZone'
+import { createWikiEditorExtensions } from './wikiExtensions'
 import WikiEditorToolbar from './WikiEditorToolbar.vue'
 import WikiLinkPopover from './WikiLinkPopover.vue'
 
@@ -41,7 +39,9 @@ const emit = defineEmits<{
   'markdown-error': [message: string]
 }>()
 
+const { t } = useI18n()
 const themeVars = useThemeVars()
+const message = useMessage()
 const { isMobile } = useMobileLayout()
 const { isOpen: keyboardOpen, inset: keyboardInset } = useVirtualKeyboard()
 const editorStyle = computed(() => ({
@@ -71,38 +71,9 @@ let skipNextUpdate = false
 const editor = useEditor({
   content: props.document.content,
   editable: props.editable,
-  extensions: [
-    StarterKit.configure({
-      heading: { levels: [1, 2, 3] },
-      link: {
-        openOnClick: false,
-        enableClickSelection: true,
-        autolink: true,
-        defaultProtocol: 'https',
-        HTMLAttributes: {
-          target: '_blank',
-          rel: 'noopener noreferrer nofollow',
-        },
-      },
-    }),
-    Placeholder.configure({
-      placeholder: 'Начните писать…',
-    }),
-    Highlight,
-    TextAlign.configure({ types: ['heading', 'paragraph'] }),
-    TaskList,
-    TaskItem.configure({ nested: true }),
-    Image.configure({ inline: false, allowBase64: false }),
-    MediaDropZone,
-    Table.configure({
-      resizable: true,
-      lastColumnResizable: false,
-    }),
-    TableRow,
-    TableHeader,
-    TableCell,
-    Markdown,
-  ],
+  extensions: createWikiEditorExtensions({
+    placeholder: () => t('wiki.editorPlaceholder'),
+  }),
   editorProps: {
     attributes: {
       class: 'wiki-editor__prose',
@@ -154,6 +125,18 @@ const editor = useEditor({
   },
 })
 
+function copyReaderCode(event: Event): boolean {
+  if (props.editable) return false
+  const target = event.target
+  if (target instanceof Element && target.closest('a')) return false
+  if (!wikiCodeElementFromTarget(target)) return false
+  event.preventDefault()
+  void copyWikiCodeFromEvent(event).then((text) => {
+    if (text) message.success(WIKI_CODE_COPIED_MESSAGE)
+  })
+  return true
+}
+
 async function uploadDroppedFiles(files: File[]) {
   const instance = editor.value
   if (!instance) return
@@ -181,7 +164,7 @@ function flushSave() {
   if (!props.editable || !instance || instance.isDestroyed) return
   emit('save', {
     id: props.document.id,
-    title: title.value.trim() || 'Без названия',
+    title: title.value.trim() || t('common.untitled'),
     content: instance.getJSON(),
   })
 }
@@ -211,7 +194,7 @@ function onTitleArrowDown(event: KeyboardEvent) {
 }
 
 function onTitleBlur() {
-  const next = title.value.trim() || 'Без названия'
+  const next = title.value.trim() || t('common.untitled')
   if (title.value !== next) title.value = next
   flushSave()
 }
@@ -241,7 +224,7 @@ async function onMarkdownFileChange(event: Event) {
   } catch (error) {
     emit(
       'markdown-error',
-      error instanceof Error ? error.message : 'Не удалось импортировать Markdown',
+      fallbackError(error, 'wiki.importError'),
     )
   }
 }
@@ -254,7 +237,7 @@ function exportMarkdown() {
     downloadWikiMarkdown(markdown, wikiMarkdownFileName(title.value))
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Не удалось экспортировать Markdown'
+      fallbackError(error, 'wiki.exportError')
     emit('markdown-error', message)
   }
 }
@@ -317,10 +300,11 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 
 <template>
   <div
-    class="wiki-editor"
-    :class="{ 'wiki-editor--reader': !editable }"
+    class="wiki.editor"
+    :class="{ 'wiki.editor--reader': !editable }"
     :style="editorStyle"
     @keydown="onKeydown"
+    @click="copyReaderCode"
   >
     <Teleport v-if="editor" defer :to="isMobile ? 'body' : `#${WIKI_EDITOR_TOOLBAR_HOST_ID}`">
       <WikiEditorToolbar
@@ -357,15 +341,15 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
         class="wiki-editor__title"
         rows="1"
         maxlength="200"
-        placeholder="Без названия"
-        aria-label="Название документа"
+        :placeholder="$t('common.untitled')"
+        :aria-label="$t('wiki.documentTitleAria')"
         @input="onTitleInput"
         @keydown.enter.prevent="focusEditor"
         @keydown.down="onTitleArrowDown"
         @blur="onTitleBlur"
       />
       <h1 v-else class="wiki-editor__title wiki-editor__title--reader">
-        {{ title || 'Без названия' }}
+        {{ title || $t('common.untitled') }}
       </h1>
       <EditorContent :editor="editor" />
     </div>
@@ -373,7 +357,7 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 </template>
 
 <style scoped>
-.wiki-editor {
+.wiki.editor {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -420,11 +404,26 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
   overflow-wrap: anywhere;
 }
 
-.wiki-editor--reader :deep(.tiptap) {
+.wiki.editor--reader :deep(.tiptap) {
   cursor: default;
 }
 
-.wiki-editor--reader :deep(.tiptap p.is-editor-empty:first-child::before) {
+.wiki.editor--reader :deep(.tiptap pre),
+.wiki.editor--reader :deep(.tiptap code) {
+  cursor: pointer;
+}
+
+.wiki.editor--reader :deep(.tiptap .column-resize-handle),
+.wiki-editor__body :deep(.tiptap[contenteditable='false'] .column-resize-handle) {
+  display: none;
+}
+
+.wiki.editor--reader :deep(.tiptap.resize-cursor),
+.wiki-editor__body :deep(.tiptap[contenteditable='false'].resize-cursor) {
+  cursor: default;
+}
+
+.wiki.editor--reader :deep(.tiptap p.is-editor-empty:first-child::before) {
   content: none;
 }
 
@@ -538,6 +537,66 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
   border-radius: var(--radius);
 }
 
+.wiki-editor__body :deep([data-resize-container][data-node='image']) {
+  max-width: 100%;
+  width: max-content;
+  margin: 0.6em 0;
+  align-items: flex-start;
+}
+
+.wiki-editor__body :deep([data-resize-wrapper]) {
+  max-width: 100%;
+  width: max-content;
+  line-height: 0;
+  font-size: 0;
+}
+
+.wiki-editor__body :deep([data-resize-wrapper] img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.wiki-editor__body :deep([data-resize-handle]) {
+  z-index: 20;
+  box-sizing: border-box;
+  background: var(--wiki-primary, var(--n-primary-color));
+}
+
+.wiki-editor__body :deep([data-resize-handle='right']) {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 3px;
+  opacity: 0;
+  cursor: ew-resize;
+  cursor: col-resize;
+}
+
+.wiki-editor__body :deep([data-resize-handle='bottom']) {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  opacity: 0;
+  cursor: ns-resize;
+  cursor: row-resize;
+}
+
+.wiki-editor__body :deep([data-resize-handle='bottom-right']) {
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  cursor: nwse-resize;
+}
+
+.wiki-editor--reader :deep([data-resize-handle]) {
+  display: none;
+}
+
 .wiki-editor__body :deep(.tiptap hr) {
   margin: 1.4em 0;
   border: 0;
@@ -559,8 +618,8 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 .wiki-editor__body :deep(.tiptap table) {
   border-collapse: collapse;
   table-layout: fixed;
-  width: 100% !important;
-  min-width: 100% !important;
+  width: 100%;
+  min-width: 100%;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
@@ -605,6 +664,73 @@ defineExpose({ flushSave, openMarkdownImport, exportMarkdown })
 .wiki-editor__body :deep(.tiptap.resize-cursor) {
   cursor: ew-resize;
   cursor: col-resize;
+}
+
+.wiki-editor__body :deep([data-type='details']) {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0.8em 0;
+  padding: 8px 10px;
+  border: 1px solid var(--wiki-divider, var(--n-divider-color));
+  border-radius: var(--radius, 8px);
+  background: color-mix(in srgb, var(--wiki-text, currentColor) 4%, transparent);
+}
+
+.wiki-editor__body :deep([data-type='details'] > button) {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wiki-text-2, inherit);
+  cursor: pointer;
+}
+
+.wiki-editor__body :deep([data-type='details'] > button::before) {
+  content: '';
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid currentColor;
+}
+
+.wiki-editor__body :deep([data-type='details'].is-open > button::before) {
+  transform: rotate(90deg);
+}
+
+.wiki-editor__body :deep([data-type='details'] > button:hover) {
+  background: color-mix(in srgb, var(--wiki-text, currentColor) 8%, transparent);
+}
+
+.wiki-editor__body :deep([data-type='details'] > div) {
+  flex: 1;
+  min-width: 0;
+}
+
+.wiki-editor__body :deep([data-type='details'] summary) {
+  cursor: text;
+  font-weight: 600;
+  list-style: none;
+}
+
+.wiki-editor__body :deep([data-type='details'] summary::-webkit-details-marker) {
+  display: none;
+}
+
+.wiki-editor__body :deep([data-type='detailsContent']) {
+  margin-top: 0.4em;
+}
+
+.wiki-editor__body :deep([data-type='detailsContent'] > :first-child) {
+  margin-top: 0;
 }
 
 @media (max-width: 768px) {

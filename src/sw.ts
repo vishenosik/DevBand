@@ -34,9 +34,12 @@ self.addEventListener('push', (event) => {
     payload.data?.url ??
     (serviceId ? `/services/${serviceId}` : '/services')
 
+  const lang = String(self.navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en'
   const title = payload.title ?? 'DevBand'
   const options: NotificationOptions = {
-    body: payload.body ?? 'Статус сервиса изменился',
+    body:
+      payload.body ??
+      (lang === 'ru' ? 'Статус сервиса изменился' : 'Service status changed'),
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
     data: {

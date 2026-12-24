@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useThemeVars } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import { BookOutline, CalendarOutline, CubeOutline, HomeOutline, SettingsOutline } from '@vicons/ionicons5'
+import { usePermissionsState } from '../../composables/usePermissions'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const themeVars = useThemeVars()
+const { canViewWiki, canViewServices, canViewDuty } = usePermissionsState()
 
 const navStyle = computed(() => ({
   '--nav-bg': themeVars.value.bodyColor,
@@ -15,46 +19,54 @@ const navStyle = computed(() => ({
   '--nav-text-active': themeVars.value.primaryColor,
 }))
 
-const items = [
-  {
-    key: 'home',
-    label: 'Главная',
-    to: '/',
-    icon: HomeOutline,
-    isActive: (path: string) => path === '/',
-  },
-  {
-    key: 'wiki',
-    label: 'Вики',
-    to: '/wiki',
-    icon: BookOutline,
-    isActive: (path: string) => path.startsWith('/wiki'),
-  },
-  {
-    key: 'services',
-    label: 'Сервисы',
-    to: '/services',
-    icon: CubeOutline,
-    isActive: (path: string) => path.startsWith('/services'),
-  },
-  {
-    key: 'duty',
-    label: 'Дежурства',
-    to: '/duty',
-    icon: CalendarOutline,
-    isActive: (path: string) => path.startsWith('/duty'),
-  },
-  {
-    key: 'settings',
-    label: 'Настройки',
-    to: '/settings',
-    icon: SettingsOutline,
-    isActive: (path: string) => path.startsWith('/settings'),
-  },
-] as const
+const items = computed(() => {
+  const all = [
+    {
+      key: 'home',
+      label: t('nav.home'),
+      to: '/',
+      icon: HomeOutline,
+      isActive: (path: string) => path === '/',
+      visible: true,
+    },
+    {
+      key: 'wiki',
+      label: t('nav.wiki'),
+      to: '/wiki',
+      icon: BookOutline,
+      isActive: (path: string) => path.startsWith('/wiki'),
+      visible: canViewWiki.value,
+    },
+    {
+      key: 'services',
+      label: t('nav.services'),
+      to: '/services',
+      icon: CubeOutline,
+      isActive: (path: string) => path.startsWith('/services'),
+      visible: canViewServices.value,
+    },
+    {
+      key: 'duty',
+      label: t('nav.duty'),
+      to: '/duty',
+      icon: CalendarOutline,
+      isActive: (path: string) => path.startsWith('/duty'),
+      visible: canViewDuty.value,
+    },
+    {
+      key: 'settings',
+      label: t('nav.settings'),
+      to: '/settings',
+      icon: SettingsOutline,
+      isActive: (path: string) => path.startsWith('/settings'),
+      visible: true,
+    },
+  ]
+  return all.filter((item) => item.visible)
+})
 
 const activeKey = computed(() => {
-  const match = items.find((item) => item.isActive(route.path))
+  const match = items.value.find((item) => item.isActive(route.path))
   return match?.key ?? null
 })
 
@@ -66,7 +78,7 @@ function navigate(to: string) {
 </script>
 
 <template>
-  <nav class="app-bottom-nav" aria-label="Основная навигация" :style="navStyle">
+  <nav class="app-bottom-nav" :aria-label="$t('nav.main')" :style="navStyle">
     <button
       v-for="item in items"
       :key="item.key"

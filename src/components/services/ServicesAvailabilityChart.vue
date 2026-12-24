@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Chart as ChartJS,
   Legend,
@@ -13,7 +14,8 @@ import {
   type TooltipItem,
 } from 'chart.js'
 import 'chartjs-adapter-date-fns'
-import { ru } from 'date-fns/locale'
+import { chartTimeFormats, dateFnsLocale, intlLocale } from '../../i18n/dates'
+import { fallbackError } from '../../i18n'
 import { Line } from 'vue-chartjs'
 import { useThemeVars } from 'naive-ui'
 import { ChevronForwardOutline } from '@vicons/ionicons5'
@@ -47,6 +49,7 @@ const SERIES_COLORS = [
   '#0891b2',
 ]
 
+const { t } = useI18n()
 const { themeMode, activeColors } = useTheme()
 const themeVars = useThemeVars()
 const { mode, range, refreshLiveRange } = useAvailabilityChartSettings()
@@ -160,7 +163,7 @@ const chartRenderKey = computed(
       .join('|')}`,
 )
 
-const yTitle = computed(() => (mode.value === 'uptime' ? 'Доступность, %' : 'Задержка, мс'))
+const yTitle = computed(() => (mode.value === 'uptime' ? t('chart.yUptime') : t('chart.yLatency')))
 
 const chartOptions = computed<ChartOptions<'line'>>(() => ({
   responsive: true,
@@ -184,7 +187,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
         title(items) {
           const raw = items[0]?.parsed.x
           if (typeof raw !== 'number') return ''
-          return new Date(raw).toLocaleString('ru-RU')
+          return new Date(raw).toLocaleString(intlLocale())
         },
         label(item: TooltipItem<'line'>) {
           const value = item.parsed.y
@@ -192,7 +195,10 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
           if (mode.value === 'uptime') {
             return `${item.dataset.label ?? ''}: ${value.toFixed(1)} %`
           }
-          return `${item.dataset.label ?? ''}: ${Math.round(value)} мс`
+          return t('chart.latencyValue', {
+            label: item.dataset.label ?? '',
+            value: Math.round(value),
+          })
         },
       },
     },
@@ -201,7 +207,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
     x: {
       type: 'time',
       adapters: {
-        date: { locale: ru },
+        date: { locale: dateFnsLocale() },
       },
       ticks: {
         color: axisColor.value,
@@ -212,14 +218,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
       grid: {
         color: gridColor.value,
       },
-      time: {
-        tooltipFormat: 'dd.MM.yyyy HH:mm',
-        displayFormats: {
-          minute: 'HH:mm',
-          hour: 'HH:mm',
-          day: 'dd.MM',
-        },
-      },
+      time: chartTimeFormats(),
     },
     y: {
       beginAtZero: true,
@@ -265,7 +264,7 @@ async function loadAvailability() {
   } catch (e) {
     if (seq !== fetchSeq) return
     series.value = []
-    error.value = e instanceof Error ? e.message : 'Не удалось загрузить график'
+    error.value = fallbackError(e, 'chart.loadError')
   } finally {
     if (seq === fetchSeq) loading.value = false
   }
@@ -312,7 +311,7 @@ onUnmounted(() => {
       >
         <ChevronForwardOutline />
       </n-icon>
-      <span class="availability-card__title">Графики</span>
+      <span class="availability-card__title">{{ $t('chart.title') }}</span>
     </button>
 
     <div
@@ -327,7 +326,7 @@ onUnmounted(() => {
 
           <n-empty
             v-if="!selectedServiceIds.length"
-            description="Нет сервисов по выбранным фильтрам."
+            :description="$t('chart.empty')"
           />
           <n-spin v-else :show="loading">
             <div class="availability-chart">

@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/vue-3'
+import { t } from '../i18n'
 
 const MARKDOWN_ACCEPT = '.md,.markdown,text/markdown,text/x-markdown'
 
@@ -32,7 +33,7 @@ export function downloadWikiMarkdown(markdown: string, fileName: string): void {
 export async function readMarkdownFile(file: File): Promise<string> {
   const text = await file.text()
   if (!text.trim()) {
-    throw new Error('Файл пуст')
+    throw new Error(String(t('errors.markdownEmpty')))
   }
   return text
 }
