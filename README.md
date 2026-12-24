@@ -13,7 +13,7 @@ task dev
 
 Set `VITE_API_GATEWAY_URL` in `.env` to point the Vite dev proxy at the API gateway (default: `http://localhost:8080`).
 
-Login settings come from `GET /api/service/auth` on the gateway (`AUTH_PROVIDER`, currently `keycloak`). The SPA does not take Keycloak env vars. Empty `provider` / `KEYCLOAK_URL` turns login off.
+Login settings come from `GET /api/service/auth` on the gateway (`AUTH_PROVIDER`: `keycloak`, `zitadel`, or `disabled`). The SPA does not read identity-provider env vars directly. An empty `provider` in that response, `AUTH_PROVIDER=disabled`, or an unset provider URL on the gateway turns login off.
 
 ## Self-host with Docker
 

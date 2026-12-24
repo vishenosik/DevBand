@@ -1,17 +1,19 @@
 import { DisabledAuthProvider } from './disabled'
 import { KeycloakAuthProvider } from './keycloak'
 import {
+  AUTH_PROVIDER_DISABLED,
   AUTH_PROVIDER_KEYCLOAK,
   AUTH_PROVIDER_ZITADEL,
   type AuthProvider,
   type PublicAuthConfig,
 } from './types'
+import { ZitadelAuthProvider } from './zitadel'
 
 /** Selects an identity-provider module from public gateway settings. */
 export function createAuthProvider(config: PublicAuthConfig): AuthProvider {
   const provider = config.provider.trim().toLowerCase()
   const url = config.url.trim()
-  if (!provider || !url) {
+  if (!provider || provider === AUTH_PROVIDER_DISABLED || !url) {
     return new DisabledAuthProvider()
   }
 
@@ -27,7 +29,7 @@ export function createAuthProvider(config: PublicAuthConfig): AuthProvider {
     case AUTH_PROVIDER_KEYCLOAK:
       return new KeycloakAuthProvider(normalized)
     case AUTH_PROVIDER_ZITADEL:
-      throw new Error('Провайдер входа zitadel пока не реализован')
+      return new ZitadelAuthProvider(normalized)
     default:
       throw new Error(`Неизвестный провайдер входа: ${provider}`)
   }
