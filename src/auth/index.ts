@@ -4,6 +4,7 @@ import { createAuthProvider } from './factory'
 import type { AuthProvider, TokenRefreshListener } from './types'
 
 export {
+  AUTH_PROVIDER_DISABLED,
   AUTH_PROVIDER_KEYCLOAK,
   AUTH_PROVIDER_ZITADEL,
   type AuthProvider,
