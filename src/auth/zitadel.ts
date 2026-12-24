@@ -2,11 +2,31 @@ import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts'
 import type { AuthProvider, PublicAuthConfig, TokenRefreshListener } from './types'
 import { AUTH_PROVIDER_ZITADEL } from './types'
 
+/** Project role keys (same names as gateway zitadel.MapRoles / Keycloak client roles). */
+const ZITADEL_PROJECT_ROLES = [
+  'admin',
+  'services.viewer',
+  'services.editor',
+  'wiki.viewer',
+  'wiki.editor',
+  'duty.viewer',
+  'duty.editor',
+] as const
+
 function zitadelScope(orgId: string): string {
-  const base = 'openid profile email offline_access'
+  const parts = [
+    'openid',
+    'profile',
+    'email',
+    'offline_access',
+    // Audience projects → claim urn:zitadel:iam:org:project:{projectId}:roles
+    'urn:zitadel:iam:org:projects:roles',
+    // Current project → claim urn:zitadel:iam:org:project:roles
+    ...ZITADEL_PROJECT_ROLES.map((role) => `urn:zitadel:iam:org:project:role:${role}`),
+  ]
   const org = orgId.trim()
-  if (!org) return base
-  return `${base} urn:zitadel:iam:org:id:${org}`
+  if (org) parts.push(`urn:zitadel:iam:org:id:${org}`)
+  return parts.join(' ')
 }
 
 function hasOAuthCallback(): boolean {
